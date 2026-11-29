@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
+import { createPagesServer } from "../scripts/serve-pages.mjs";
 import { writeSamplePdf, writeScannedPdf } from "./fixtures";
 
-test("an installed old worker waits for user activation, then leaves the site uncached", async ({ browser, baseURL }) => {
+test("an installed old worker waits for user activation, then leaves the site uncached", async ({ browser }) => {
   const current = await readFile("pages-dist/sw.js", "utf8");
   const routeBypass = /^ {2}if \(isProductSite\(path\)\) return;.*\r?\n/m;
   expect(current).toMatch(routeBypass);
@@ -12,20 +12,9 @@ test("an installed old worker waits for user activation, then leaves the site un
   // the same editor bundle. A unique version models the original shell cache.
   const previous = current.replace(routeBypass, "").replace(/^const VERSION = "[a-f0-9]+";/m, 'const VERSION = "legacy-fixture";');
   let upgrade = false;
-  const server = createServer(async (request, response) => {
-    const pathname = new URL(request.url!, baseURL).pathname;
-    if (pathname === "/pdf_manager/sw.js" || pathname === "/unrelated/sw.js") {
-      response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" });
-      response.end(pathname.startsWith("/unrelated/") ? "// Independent service worker" : upgrade ? current : previous);
-      return;
-    }
-    try {
-      const upstream = await fetch(new URL(request.url!, baseURL), { redirect: "manual" });
-      response.writeHead(upstream.status, Object.fromEntries(upstream.headers));
-      response.end(Buffer.from(await upstream.arrayBuffer()));
-    } catch {
-      response.writeHead(502).end();
-    }
+  const server = await createPagesServer("/pdf_manager/", (pathname) => {
+    if (pathname === "/pdf_manager/sw.js") return upgrade ? current : previous;
+    if (pathname === "/unrelated/sw.js") return "// Independent service worker";
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
