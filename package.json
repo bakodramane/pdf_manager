@@ -31,7 +31,11 @@
     "test:e2e:electron": "playwright test --project=electron --trace off",
     "test:e2e:web": "playwright test --project=web --trace off",
     "bench:ocr": "OCR_BENCHMARK_OUT=docs/benchmarks/ocr-latest.json vitest run src/pdf/ocr/ocr.integration.test.ts",
-    "electron:install": "node node_modules/electron/install.js"
+    "electron:install": "node node_modules/electron/install.js",
+    "build:site": "node scripts/build-site.mjs site",
+    "build:pages": "npm run build && npm run build:site && node scripts/build-site.mjs pages",
+    "site:release:refresh": "node scripts/site-release.mjs refresh",
+    "site:release:check": "node scripts/site-release.mjs check"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

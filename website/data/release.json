@@ -1,0 +1,71 @@
+{
+  "repository": "bakodramane/pdf_manager",
+  "tag": "v0.2.0-beta.1",
+  "version": "0.2.0-beta.1",
+  "url": "https://github.com/bakodramane/pdf_manager/releases/tag/v0.2.0-beta.1",
+  "draft": false,
+  "prerelease": true,
+  "publishedAt": "2026-11-28T23:03:09Z",
+  "verifiedOn": "2026-11-29",
+  "assets": [
+    {
+      "kind": "installer",
+      "name": "PDF-Manager-0.2.0-beta.1-Setup-UNSIGNED.exe",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-Setup-UNSIGNED.exe",
+      "bytes": 124197602,
+      "sha256": "eaef38f73644bacdb12d6925b41aae288ac0bb5bb4ba6c7bc52d6fa17e73b631",
+      "signing": {
+        "status": "unsigned",
+        "method": "authenticode",
+        "checkedOn": "2026-11-29"
+      }
+    },
+    {
+      "kind": "portable",
+      "name": "PDF-Manager-0.2.0-beta.1-portable-UNSIGNED.exe",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-portable-UNSIGNED.exe",
+      "bytes": 111928589,
+      "sha256": "9711020dc9159bc3e1c6b3ef5acaa57430500a072d92f3392eecf2e86ed1109e",
+      "signing": {
+        "status": "unsigned",
+        "method": "authenticode",
+        "checkedOn": "2026-11-29"
+      }
+    },
+    {
+      "kind": "web",
+      "name": "PDF-Manager-0.2.0-beta.1-web.zip",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-web.zip",
+      "bytes": 13374655,
+      "sha256": "233c6588ae6227abeb0c5c4c3d30f9c591d5454dded13874740b0510d7a04941"
+    },
+    {
+      "kind": "shipped",
+      "name": "PDF-Manager-0.2.0-beta.1-sbom-shipped.cdx.json",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-sbom-shipped.cdx.json",
+      "bytes": 90240,
+      "sha256": "1a5585202be077a6533507352500046784328a165687fb19feb59e79ed3b7b98"
+    },
+    {
+      "kind": "buildTree",
+      "name": "PDF-Manager-0.2.0-beta.1-sbom-build-tree.cdx.json",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-sbom-build-tree.cdx.json",
+      "bytes": 1184400,
+      "sha256": "6bb232e4002ffae2eee61b73f6b7c648370b93ec9dd442ddc4ac98021a1fb0f9"
+    },
+    {
+      "kind": "notices",
+      "name": "PDF-Manager-0.2.0-beta.1-THIRD-PARTY-NOTICES.txt",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/PDF-Manager-0.2.0-beta.1-THIRD-PARTY-NOTICES.txt",
+      "bytes": 313848,
+      "sha256": "099028afaf7577e45a13e5b93a6424c612d8fb048350676c86fa622171f564bd"
+    },
+    {
+      "kind": "checksums",
+      "name": "SHA256SUMS.txt",
+      "url": "https://github.com/bakodramane/pdf_manager/releases/download/v0.2.0-beta.1/SHA256SUMS.txt",
+      "bytes": 666,
+      "sha256": "bafa6f63919aff757213b7c5eb684276f08a2b561886b0e12b98f367c26d6406"
+    }
+  ]
+}

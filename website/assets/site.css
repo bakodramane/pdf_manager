@@ -1,0 +1,13 @@
+body {
+  max-width: 75rem;
+  margin: auto;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+  color: #181533;
+  background: #faf9ff;
+}
+
+a:focus-visible {
+  outline: 3px solid #4531b8;
+  outline-offset: 3px;
+}
