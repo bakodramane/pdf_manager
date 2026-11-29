@@ -21,8 +21,8 @@ labelled as such; they are not evidence of live signing.
 | `npx playwright test --config playwright.site.config.ts` | `site.spec.ts`: 3 passed (new code-signing assertions in EN/FR); `site-pwa.spec.ts`: 1 failed — **pre-existing and environmental**: it fails identically with this branch's changes stashed, and the same test passes in hosted CI ("Product website checks" on `54af96a`) |
 | actionlint 1.7.12 (built from source via the Go module proxy) on all workflows | Passed (shellcheck integration not available) |
 | `git diff --check` | Passed |
-| `pe-signature.mjs` against the official Electron 45.5.0 Windows archive | Parser correct on `electron.exe`, `ffmpeg.dll` (unsigned) and `d3dcompiler_47.dll` (Microsoft-signed); a stripped copy of the Microsoft DLL compares as "submitted file + 10 696-byte signature"; a one-byte tamper is rejected |
-| PowerShell scripts | **Not executed locally**: installing PowerShell in this container was refused by the environment's permission policy. Executed in Windows CI (below) |
+| `pe-signature.mjs` against the official Electron 45.5.0 Windows archive (downloaded from GitHub; SHA-256 matched Electron's `SHASUMS256.txt`) | Parser correct on `electron.exe`, `ffmpeg.dll` (unsigned) and `d3dcompiler_47.dll` (Microsoft-signed); a stripped copy of the Microsoft DLL compares as "submitted file + 10 696-byte signature"; a one-byte tamper is rejected |
+| PowerShell scripts | **Not executed locally**: installing PowerShell in this container was refused by the environment's permission policy. Executed in Windows CI (below), which found two defects that were fixed |
 
 ## Hosted CI (pull request #12)
 
@@ -32,7 +32,9 @@ labelled as such; they are not evidence of live signing.
 | Unit, build, E2E (Windows) | `e178bc6` | Passed |
 | Dependency review, CodeQL | `737478c`, `e178bc6` | Passed |
 | Product website checks (Playwright EN/FR, PWA) | `54af96a`, `e178bc6` | Passed |
-| Windows packages: verifier `-SelfTest`, `-Mode Unsigned`, release-structure deep inspection | see [Windows packaging evidence](#windows-packaging-evidence) | see below |
+| Windows packages: verifier `-SelfTest` | `54af96a` | **Failed** (StrictMode `.Count` on `$null`; defect in the new script) → fixed in `bcaa94a` |
+| Windows packages: verifier `-SelfTest`, `-Mode Unsigned`, release-structure deep inspection | `bcaa94a` ([run 46315983564](https://github.com/bakodramane/pdf_manager/actions/runs/46315983564)) | **Passed** — see below |
+| Linux, Windows unit/E2E, dependency review | `bcaa94a` | Passed |
 
 ## Scenario matrix
 
@@ -63,8 +65,33 @@ SignPath or a Windows machine with a real certificate).
 
 ## Windows packaging evidence
 
-To be confirmed from the "Windows packages (UNSIGNED development build)"
-job; see the final status in the pull request description.
+From job "Windows packages (UNSIGNED development build)" on `bcaa94a`
+([run 46315983564](https://github.com/bakodramane/pdf_manager/actions/runs/46315983564),
+`windows-latest`, PowerShell 7):
+
+- **Self-test:** 30 `ok`, 0 `MISMATCH` (23 policy cases and 7 role cases;
+  two more cases were added afterwards, see below).
+- **Unsigned mode** on `release/`: project files `PDF Manager.exe`,
+  `PDF Manager-0.2.0-beta.1-Setup.exe` and `…-portable.exe` are
+  `NotSigned`; upstream `d3dcompiler_47.dll` is `Valid` (subject
+  `CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington,
+  C=US`, timestamped); `dxcompiler.dll`, `electron_wer.dll`,
+  `elevate.exe`, `ffmpeg.dll`, `vk_swiftshader.dll`, `vulkan-1.dll` are
+  `NotSigned`. "Signature verification passed in Unsigned mode for 10 file(s)."
+- **Release structure** (`verify-release-artifacts.ps1 -Mode Unsigned`):
+  exact two-file inventory, ProductName and ProductVersion
+  (`0.2.0-beta.1`) checks passed; 7-Zip found exactly one `app-64.7z` in
+  each edition; the Setup embeds `$R0\Uninstall PDF Manager.exe`
+  (`UninstallerSeen: true`); the Setup and portable embed the identical
+  `PDF Manager.exe` (SHA-256 `05a4918f…93cf5`); `elevate.exe` is packed in
+  both editions; no warnings; "Release artefact verification passed
+  (Unsigned, 0.2.0-beta.1)".
+- **Finding fixed after this run:** Microsoft signs `d3dcompiler_47.dll`
+  with CN "Microsoft Windows", so the upstream-preservation rule (which
+  compared the CN with "Microsoft Corporation") would have failed every
+  Test/Production run. It now compares the organisation (`O=`), with two
+  new self-test cases (another organisation; `OU` not mistaken for `O`).
+  The follow-up CI run on the next commit exercises them.
 
 ## Tests requiring real Windows systems or user interaction (not executed)
 

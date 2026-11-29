@@ -132,9 +132,11 @@ blocked).
   is assumed; if it does not hold, packaging fails closed (safe but blocks
   signing) and the design needs a different approach.
 - The structure assumptions of `verify-release-artifacts.ps1` (embedded
-  `app-*.7z`, uninstaller visible to 7-Zip, ProductVersion = version) are
-  checked by the Windows CI job on the unsigned build; see the test report
-  for the observed result.
+  `app-64.7z`, uninstaller visible to 7-Zip, ProductVersion = version,
+  identical embedded app in both editions) were **confirmed** on Windows CI
+  for the unsigned build (run 46315983564). Signed-mode behaviour (Test and
+  Production policies on real signatures) is exercised only by the
+  self-test until SignPath is configured.
 - Single maintainer: no independent review or approval.
 - `ffmpeg.dll` codec licensing question; renamed Electron runtime ownership
   question.

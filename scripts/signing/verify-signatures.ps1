@@ -44,7 +44,9 @@ $ErrorActionPreference = 'Stop'
 
 $CodeSigningEku = '1.3.6.1.5.5.7.3.3'
 $TimeStampingEku = '1.3.6.1.5.5.7.3.8'
-# Upstream files that are expected to keep a valid upstream signature.
+# Upstream files that are expected to keep a valid upstream signature, keyed
+# to the signer's organisation (O=). Observed in CI on Electron 45.5.0:
+# 'CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US'.
 $UpstreamSigned = @{ 'd3dcompiler_47.dll' = 'Microsoft Corporation' }
 
 function Get-FileRole([string]$Name) {
@@ -58,10 +60,12 @@ function Get-FileRole([string]$Name) {
   return 'upstream'
 }
 
-function Get-CommonName([string]$Subject) {
-  if ($Subject -match '(?:^|,\s*)CN=("(?:[^"]|"")*"|[^,]*)') { return $Matches[1].Trim('"').Trim() }
+function Get-DnField([string]$Subject, [string]$Field) {
+  if ($Subject -match ('(?:^|,\s*)' + [regex]::Escape($Field) + '=("(?:[^"]|"")*"|[^,]*)')) { return $Matches[1].Trim('"').Trim() }
   return ''
 }
+
+function Get-CommonName([string]$Subject) { return Get-DnField $Subject 'CN' }
 
 function ConvertTo-NormalizedDn([string]$Value) {
   return (($Value -split ',\s*') | ForEach-Object { $_.Trim() }) -join ', '
@@ -145,7 +149,7 @@ function Test-SignatureRecord($Record, [string]$Mode, [string]$Publisher, [strin
 
   if ($Record.Role -eq 'upstream') {
     if ($Mode -in @('Test', 'Production') -and $UpstreamSigned.ContainsKey($name)) {
-      if ($Record.Status -ne 'Valid' -or (Get-CommonName $Record.SignerSubject) -cne $UpstreamSigned[$name]) {
+      if ($Record.Status -ne 'Valid' -or (Get-DnField $Record.SignerSubject 'O') -cne $UpstreamSigned[$name]) {
         $failures.Add("${name}: expected the preserved upstream signature of $($UpstreamSigned[$name]) (status $($Record.Status))")
       }
     }
@@ -215,7 +219,9 @@ function Invoke-SelfTest {
     @{ Name = 'unsigned beta is unsigned'; Record = (With @{ Status = 'NotSigned'; SignerSubject = '' }); Mode = 'Unsigned'; Fail = $false },
     @{ Name = 'unsigned label on a signed file'; Record = $good; Mode = 'Unsigned'; Fail = $true },
     @{ Name = 'upstream unsigned DLL ignored'; Record = (With @{ Name = 'ffmpeg.dll'; Role = 'upstream'; Status = 'NotSigned' }); Mode = 'Production'; Fail = $false },
-    @{ Name = 'upstream Microsoft signature preserved'; Record = (With @{ Name = 'd3dcompiler_47.dll'; Role = 'upstream'; SignerSubject = 'CN=Microsoft Corporation, O=Microsoft Corporation' }); Mode = 'Production'; Fail = $false },
+    @{ Name = 'upstream Microsoft signature preserved'; Record = (With @{ Name = 'd3dcompiler_47.dll'; Role = 'upstream'; SignerSubject = 'CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US' }); Mode = 'Production'; Fail = $false },
+    @{ Name = 'upstream DLL re-signed by another organisation'; Record = (With @{ Name = 'd3dcompiler_47.dll'; Role = 'upstream'; SignerSubject = 'CN=Microsoft Windows, O=Example Publisher' }); Mode = 'Test'; Fail = $true },
+    @{ Name = 'OU is not mistaken for O'; Record = (With @{ Name = 'd3dcompiler_47.dll'; Role = 'upstream'; SignerSubject = 'CN=Microsoft Windows, OU=Microsoft Corporation, O=Other' }); Mode = 'Production'; Fail = $true },
     @{ Name = 'upstream Microsoft signature replaced'; Record = (With @{ Name = 'd3dcompiler_47.dll'; Role = 'upstream' }); Mode = 'Production'; Fail = $true },
     @{ Name = 'report never fails on state'; Record = (With @{ Status = 'NotSigned' }); Mode = 'Report'; Fail = $false }
   )
