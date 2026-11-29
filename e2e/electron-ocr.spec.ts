@@ -64,6 +64,8 @@ test.beforeAll(async () => {
     ses.on("will-download", (_e, item) => item.setSavePath(`${dir}/${item.getFilename()}`));
   }, saveDir);
   await expect(page.getByRole("heading", { name: "PDF Manager" })).toBeVisible();
+  // The selectors below exercise the English UI on every OS locale.
+  await page.getByRole("button", { name: "EN", exact: true }).click();
 });
 
 test.afterAll(async () => {

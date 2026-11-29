@@ -24,6 +24,7 @@
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
+    "playwright.site.config.ts",
     "e2e"
   ]
 }

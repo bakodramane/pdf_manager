@@ -11,22 +11,24 @@ small businesses, including on slow or expensive connections.
 
 ## Get it
 
+- [Open the web editor](https://bakodramane.github.io/pdf_manager/).
+- [Product website (pending deployment)](https://bakodramane.github.io/pdf_manager/site/).
+- [Download the Windows beta or self-hosted web ZIP](https://github.com/bakodramane/pdf_manager/releases/tag/v0.2.0-beta.1). See [all GitHub releases](https://github.com/bakodramane/pdf_manager/releases).
+
 | Edition | For | Notes |
 |---|---|---|
-| **Windows installer** (`…-Setup.exe`) | Windows 10/11 x64 | Installs for the current user only, **no administrator rights**, English or French setup |
-| **Windows portable** (`…-portable.exe`) | Windows 10/11 x64 | No installation; run from any folder |
-| **Web edition** | Any recent browser | Nothing to install; works offline after the first visit |
+| **Web editor** | Recent desktop browsers | Load the app while connected and prepare the OCR languages you want to use offline. |
+| **Windows installer** | Windows 11 x64 recommended | Installs for the current user and is designed to work without administrator elevation. |
+| **Windows portable** | Windows 11 x64 recommended | Runs without a conventional installation and uses local temporary storage. |
 
-Download only from the project's
-[GitHub Releases](https://github.com/bakodramane/pdf_manager/releases) page.
-Check your download with the published `SHA256SUMS.txt`
-([how to verify](docs/release/verify.md)).
+The published **v0.2.0-beta.1** Windows executables are **unsigned**.
+Windows SmartScreen or your organisation may block them. Use the web
+editor where authorised. Compare downloads to the published SHA-256
+using the [verification guide](docs/release/verify.md).
 
-> **Current status:** version 0.2.0 is in preparation. Windows builds are
-> **not yet code-signed**; pre-release files are named `…-UNSIGNED.exe` and
-> Windows SmartScreen will warn about them. If your organisation blocks
-> unsigned software, wait for a signed release or use the web edition.
-> Signing is planned (see [signing](docs/release/signing.md)).
+If an older offline copy serves the editor at the product-site address,
+open the editor while connected and export any work in progress. Choose
+**Reload now** when offered, then reopen the website.
 
 ## What it does
 

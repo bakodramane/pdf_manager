@@ -31,7 +31,14 @@
     "test:e2e:electron": "playwright test --project=electron --trace off",
     "test:e2e:web": "playwright test --project=web --trace off",
     "bench:ocr": "OCR_BENCHMARK_OUT=docs/benchmarks/ocr-latest.json vitest run src/pdf/ocr/ocr.integration.test.ts",
-    "electron:install": "node node_modules/electron/install.js"
+    "electron:install": "node node_modules/electron/install.js",
+    "build:site": "node scripts/build-site.mjs site",
+    "build:pages": "npm run build && npm run build:site && node scripts/build-site.mjs pages",
+    "site:release:refresh": "node scripts/site-release.mjs refresh",
+    "site:release:check": "node scripts/site-release.mjs check",
+    "test:site": "node --test scripts/site-release.check.mjs",
+    "test:pages": "node --test scripts/site-build.check.mjs",
+    "test:e2e:site": "playwright test --config playwright.site.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -43,6 +50,7 @@
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.5",
     "@vitejs/plugin-react": "6.3.0",
+    "axe-core": "4.11.1",
     "concurrently": "10.0.7",
     "docx": "9.16.0",
     "electron": "45.5.0",

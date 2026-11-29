@@ -10,28 +10,26 @@ Créé par **[Dramane Bako](https://github.com/bakodramane)** · licence
 Apache-2.0 · pour les élèves, enseignants, chercheurs, administrations, ONG
 et petites entreprises, y compris avec une connexion lente ou coûteuse.
 
-## L'obtenir
+## L’obtenir
+
+- [Ouvrir l’éditeur web](https://bakodramane.github.io/pdf_manager/).
+- [Site de présentation (déploiement à venir)](https://bakodramane.github.io/pdf_manager/site/fr/).
+- [Télécharger la bêta Windows ou l’archive web à auto-héberger](https://github.com/bakodramane/pdf_manager/releases/tag/v0.2.0-beta.1). Voir [toutes les versions sur GitHub](https://github.com/bakodramane/pdf_manager/releases).
 
 | Version | Pour | Remarques |
 |---|---|---|
-| **Installateur Windows** (`…-Setup.exe`) | Windows 10/11 x64 | Installation pour l'utilisateur courant, **sans droits d'administrateur**, assistant en français ou en anglais |
-| **Windows portable** (`…-portable.exe`) | Windows 10/11 x64 | Sans installation ; se lance depuis n'importe quel dossier |
-| **Version web** | Tout navigateur récent | Rien à installer ; fonctionne hors ligne après la première visite |
+| **Éditeur web** | Navigateurs de bureau récents | Chargez l’éditeur en ligne et préparez les langues OCR voulues pour travailler hors ligne. |
+| **Installateur Windows** | Windows 11 x64 recommandé | Installe l’application pour votre compte Windows, sans élévation de privilèges. |
+| **Version portable Windows** | Windows 11 x64 recommandé | Se lance sans installation classique et utilise un dossier temporaire local. |
 
-Téléchargez uniquement depuis la page
-[GitHub Releases](https://github.com/bakodramane/pdf_manager/releases) du
-projet et vérifiez le fichier avec `SHA256SUMS.txt`
-([procédure, en anglais](docs/release/verify.md)) :
+Les exécutables Windows de la **v0.2.0-beta.1** publiée sont **non signés**.
+Windows SmartScreen ou votre organisation peut en bloquer l’exécution.
+Utilisez l’éditeur web s’il est autorisé. Comparez la somme SHA-256 du
+fichier à celle publiée en suivant le [guide de vérification (en anglais)](docs/release/verify.md).
 
-```powershell
-Get-FileHash ".\PDF Manager-0.2.0-beta.1-Setup.exe" -Algorithm SHA256
-```
-
-> **État actuel :** la version 0.2.0 est en préparation. Les exécutables
-> Windows **ne sont pas encore signés** ; les fichiers de préversion sont
-> nommés `…-UNSIGNED.exe` et Windows SmartScreen affichera un avertissement.
-> Si votre organisation bloque les logiciels non signés, attendez une
-> version signée ou utilisez la version web.
+Si une ancienne copie hors ligne renvoie l’éditeur à l’adresse du site,
+ouvrez l’éditeur en ligne et exportez votre travail en cours. À l’invite,
+choisissez **Recharger maintenant**, puis revenez sur le site.
 
 ## Ce qu'il fait
 

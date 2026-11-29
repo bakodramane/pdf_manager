@@ -41,7 +41,7 @@ function cspMeta(): Plugin {
 /**
  * Web edition: write dist/sw.js from scripts/sw-template.js with the exact
  * list of application files to precache and a version derived from their
- * content (any change gives a new version, so app and worker never mix).
+ * content and worker source. Worker-only changes also get a new shell cache.
  * OCR engine/models and the Unicode fonts are not precached (OCR is cached
  * only on explicit request; fonts on first use).
  */
@@ -69,12 +69,13 @@ function serviceWorker(): Plugin {
             (f === "ocr/manifest.json" || !/^(ocr|fonts|pdfjs\/cmaps)\//.test(f)) && f !== "sw.js" && !f.endsWith(".map"),
         )
         .sort();
-      const hash = createHash("sha256");
+      const workerSource = readFileSync("scripts/sw-template.js", "utf8");
+      const hash = createHash("sha256").update(workerSource);
       for (const f of precache) hash.update(f).update(readFileSync(join(outDir, f)));
       const version = hash.digest("hex").slice(0, 16);
       const ocrManifest = join(outDir, "ocr", "manifest.json");
       const ocrVersion = createHash("sha256").update(readFileSync(ocrManifest)).digest("hex").slice(0, 12);
-      const sw = readFileSync("scripts/sw-template.js", "utf8")
+      const sw = workerSource
         .replaceAll("__VERSION__", version)
         .replaceAll("__OCR_VERSION__", ocrVersion)
         .replaceAll("__PRECACHE__", JSON.stringify(precache));

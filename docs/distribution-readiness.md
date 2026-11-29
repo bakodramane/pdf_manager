@@ -213,3 +213,7 @@ NSIS compression).
 5. Enable private vulnerability reporting (Settings → Security) so
    `SECURITY.md` points to a working channel.
 6. Optional channels: `docs/distribution/`.
+
+## 29 November 2026 · Product website
+
+The bilingual product website is prepared in the same repository for manual Pages deployment. The editor keeps its project-root URL and the new worker bypasses the site routes. The reviewed download snapshot reflects the seven v0.2.0-beta.1 assets. Authenticode reported both Windows executables as unsigned. The Windows acceptance and signing evidence above still apply. See the [product website guide](distribution/product-website.md) and [validation tracker](website/IMPLEMENTATION_PROGRESS.md).

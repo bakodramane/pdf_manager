@@ -26,6 +26,16 @@ const rel = (url) => {
   return u.origin === scope.origin && u.pathname.startsWith(scope.pathname) ? u.pathname.slice(scope.pathname.length) : null;
 };
 
+function isProductSite(relativePath) {
+  // Match the first segment, including percent-encoded forms a static server
+  // can resolve. The sibling "site-other" remains an editor route.
+  try {
+    return /^site(?:\/|$)/.test(decodeURIComponent(relativePath));
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE.map((p) => new URL(p, scope).href))));
   // No skipWaiting(): a new version waits until the user chooses to reload,
@@ -48,6 +58,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const path = rel(req.url);
   if (path === null) return; // other origins and paths: not ours to answer
+  if (isProductSite(path)) return; // Marketing pages and assets always go to the network.
   event.respondWith(
     (async () => {
       if (req.mode === "navigate") {

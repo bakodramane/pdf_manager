@@ -24,3 +24,10 @@ public/fonts/
 
 # Build metadata (bundled package list, notices, SBOM) — generated
 build-meta/
+
+# Product website staging
+/website-dist/
+/pages-dist/
+/website-dist-staging/
+/pages-dist-staging/
+/website/data/release.json.*.tmp
