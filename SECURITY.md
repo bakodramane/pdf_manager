@@ -36,6 +36,11 @@ credited in the changelog unless you prefer otherwise.
   features; reports asking for them to be secure are feature requests.
 - Unsigned preview builds are labelled as such; SmartScreen warnings for them
   are expected.
+- Code signing: see the [code signing policy](docs/signing/CODE_SIGNING_POLICY.md).
+  Report a file with an invalid signature, an unexpected publisher, a
+  suspected misuse of the project's signing process or a leaked signing
+  token through private vulnerability reporting (above). Incident handling:
+  [signing operations runbook](docs/signing/SIGNING_OPERATIONS_RUNBOOK.md).
 
 See also `docs/security/threat-model.md` and
 `docs/security/dependency-audit.md`.

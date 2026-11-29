@@ -10,10 +10,12 @@
 - [ ] Inspect Releases for this exact version. An existing published release blocks
   reuse: choose a new version. An existing draft also blocks the workflow; follow
   the replacement procedure below before starting another run.
-- [ ] Choose signing deliberately. For unsigned previews expect `-UNSIGNED.exe`
-  on both executables and `UNSIGNED` in the draft title and notes. For signed
-  candidates configure the protected `release-signing` environment and reviewers,
-  then select `signed: true`; missing/invalid signing must fail closed.
+- [ ] Choose the `signing` input deliberately. For `unsigned` previews expect
+  `-UNSIGNED.exe` on both executables and `UNSIGNED` in the draft title and
+  notes. `signpath` runs only on `main` after the [SignPath setup](../signing/SIGNPATH_SETUP.md);
+  `signtool` needs the protected `release-signing` environment. Missing or
+  invalid signing must fail closed. Signed candidates also follow the
+  [release security checklist](../signing/RELEASE_SECURITY_CHECKLIST.md).
 
 ## Review the generated draft
 
@@ -55,7 +57,7 @@ that draft or selectively rename/re-hash its mixed files.
    never deletes releases or tags and does not use asset overwrite/clobber options.
    If it has been published, **stop**: do not delete, overwrite or revert it to a
    draft; prepare a new version instead.
-4. Start a fresh `Release (draft)` run with the intended signing choice. Existing
+4. Start a fresh `Release (draft)` run with the intended `signing` choice. Existing
    releases are checked across all API pages immediately before creation; any
    draft/published match or API failure stops the upload. Never bypass that guard.
 5. Review the new draft using every check above. Expect seven uploaded assets and,

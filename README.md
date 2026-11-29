@@ -24,7 +24,10 @@ small businesses, including on slow or expensive connections.
 The published **v0.2.0-beta.1** Windows executables are **unsigned**.
 Windows SmartScreen or your organisation may block them. Use the web
 editor where authorised. Compare downloads to the published SHA-256
-using the [verification guide](docs/release/verify.md).
+using the [verification guide](docs/release/verify.md). An application for
+free code signing through the SignPath Foundation is in preparation; no
+certificate has been issued. See the [code signing policy](docs/signing/CODE_SIGNING_POLICY.md)
+and [how to verify a Windows signature](docs/signing/VERIFY_WINDOWS_SIGNATURE.md).
 
 If an older offline copy serves the editor at the product-site address,
 open the editor while connected and export any work in progress. Choose
@@ -372,12 +375,13 @@ electron/
   preload.cjs     exposes setLanguage("en"|"fr") only
 scripts/          asset copy + digests, notices/SBOM, service-worker template
 e2e/              Playwright tests (Electron and web)
-docs/             readiness record, security, ADRs, release and distribution guides
+docs/             readiness record, security, ADRs, release, signing and distribution guides
 ```
 
 Security model and decisions: [threat model](docs/security/threat-model.md),
 [ADRs](docs/adr/README.md). Release process:
-[checklist](docs/release/checklist.md). Current evidence and gate status:
+[checklist](docs/release/checklist.md). Windows code signing:
+[docs/signing](docs/signing/README.md). Current evidence and gate status:
 [distribution readiness](docs/distribution-readiness.md).
 
 ### Conversion details and limits

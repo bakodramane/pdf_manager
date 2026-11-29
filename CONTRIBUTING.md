@@ -60,4 +60,10 @@ Upgrading OCR, font or PDF.js assets changes their digests: run
 
 - Small, focused PRs with a clear description; fill in the template.
 - CI must pass (lint, types, unit, E2E, audit, CodeQL).
+- Changes to workflows, `build/`, `scripts/signing/`, `.signpath/`,
+  `electron-builder.yml`, `package.json` or the lockfile are release- and
+  signing-sensitive (see `.github/CODEOWNERS` and the
+  [code signing policy](docs/signing/CODE_SIGNING_POLICY.md)). Explain them
+  in the PR; build scripts must not download external content. Pull
+  requests never have access to signing secrets.
 - By contributing you agree your work is licensed under Apache-2.0.
