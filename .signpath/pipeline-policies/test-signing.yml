@@ -1,0 +1,8 @@
+# PDF Manager - SignPath pipeline policy TEMPLATE for the test-signing policy.
+# Not active. Test-signed artefacts stay internal (short-lived GitHub Actions
+# artefacts named INTERNAL-TEST-SIGNED-*) and are never published.
+github-build-policies:
+  version: '1.0'
+  disallow_reruns: false
+  runners:
+    require_github_hosted: true

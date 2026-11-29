@@ -12,7 +12,26 @@ function gh(args) {
   });
 }
 
-export async function createDraft({ directory, version, signed, repo, sha }, runGh = gh) {
+// Release-note wording per signing route. The SignPath acknowledgement is only
+// used when the SignPath production workflow actually signed and verified the
+// files (docs/signing/CODE_SIGNING_POLICY.md); it never appears otherwise.
+const signingNotes = {
+  unsigned: "UNSIGNED preview: Windows binaries are NOT code-signed. Verify SHA256SUMS.txt and build provenance before use.",
+  signtool: "Windows binaries are Authenticode-signed (verify with signtool or Get-AuthenticodeSignature).",
+  signpath: "Windows binaries are Authenticode-signed and were verified by the release workflow before this draft was created. "
+    + "Free code signing provided by SignPath.io, certificate by SignPath Foundation. "
+    + "Verify the publisher yourself: docs/signing/VERIFY_WINDOWS_SIGNATURE.md. Code signing policy: docs/signing/CODE_SIGNING_POLICY.md.",
+};
+
+export function signingNote(signed, provider = signed === "true" ? "signtool" : "unsigned") {
+  if (!Object.hasOwn(signingNotes, provider) || (provider === "unsigned") !== (signed === "false")) {
+    throw new Error(`Inconsistent signing status "${signed}" and provider "${provider}"`);
+  }
+  return signingNotes[provider];
+}
+
+export async function createDraft({ directory, version, signed, repo, sha, provider }, runGh = gh) {
+  const label = signingNote(signed, provider);
   const names = await verifyAssets(directory, version, signed);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid repository or source SHA");
   const tag = `v${version}`;
@@ -26,9 +45,6 @@ export async function createDraft({ directory, version, signed, repo, sha }, run
 
   const unsigned = signed === "false";
   const title = `PDF Manager ${version}${unsigned ? " (UNSIGNED)" : ""}`;
-  const label = unsigned
-    ? "UNSIGNED preview: Windows binaries are NOT code-signed. Verify SHA256SUMS.txt and build provenance before use."
-    : "Windows binaries are Authenticode-signed (verify with signtool or Get-AuthenticodeSignature).";
   const notesDirectory = await mkdtemp(join(tmpdir(), "pdf-manager-release-"));
   try {
     const notes = join(notesDirectory, "notes.md");
@@ -49,6 +65,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log(await createDraft({
       directory: "assets", version: process.env.VERSION, signed: process.env.SIGNED,
       repo: process.env.GITHUB_REPOSITORY, sha: process.env.GITHUB_SHA,
+      provider: process.env.SIGNING_PROVIDER || undefined,
     }));
   } catch (error) {
     console.error(error.message);

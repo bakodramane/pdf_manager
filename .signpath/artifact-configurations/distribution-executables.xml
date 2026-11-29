@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PDF Manager - SignPath artifact configuration, request 2 of 2 ("distribution
+  executables"). TEMPLATE: paste into the SignPath project (slug suggested:
+  distribution-executables) after acceptance. Not validated by SignPath yet.
+
+  Input: the GitHub Actions artifact "signpath-unsigned-distribution" uploaded by
+  .github/workflows/windows-code-signing.yml. It contains exactly the two final
+  Windows x64 executables, built from the app binaries signed by request 1:
+    PDF Manager-${version}-Setup.exe     per-user NSIS installer
+    PDF Manager-${version}-portable.exe  NSIS-based portable launcher
+  The `version` parameter must match package.json; a different file name makes
+  the request fail (version consistency). SignPath cannot deep-sign NSIS
+  containers (not a supported composite format), which is why the embedded
+  executables are signed first by request 1.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+    <parameter name="source-commit" required="true" />
+    <parameter name="workflow-run" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="PDF Manager-${version}-Setup.exe" product-name="PDF Manager" company-name="D.Bako">
+      <authenticode-sign description="PDF Manager installer" description-url="https://github.com/bakodramane/pdf_manager" />
+    </pe-file>
+    <pe-file path="PDF Manager-${version}-portable.exe" product-name="PDF Manager" company-name="D.Bako">
+      <authenticode-sign description="PDF Manager portable" description-url="https://github.com/bakodramane/pdf_manager" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

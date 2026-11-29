@@ -1,0 +1,32 @@
+# PDF Manager - SignPath pipeline policy TEMPLATE for the release-signing policy.
+# Not active. After acceptance, paste into SignPath (Pipeline Policies, internal
+# definition) and attach it to the release-signing policy, first with level
+# "Log", then "Enforce" once a signing request passes. Reference:
+# docs.signpath.io/pipeline-policies and /trusted-build-systems/github.
+#
+# Spelling note: the SignPath docs example uses `require_github_hosted`, while
+# the reference table spells it `required_github_hosted`. Confirm in the
+# SignPath editor before enforcing (see docs/signing/SIGNPATH_SETUP.md).
+github-build-policies:
+  version: '1.0'
+  # A re-run of an old workflow run must not be signed as if it were new.
+  disallow_reruns: true
+  runners:
+    require_github_hosted: true
+
+github-scm-policies:
+  version: '1.0'
+  # Requires the main-branch ruleset described in
+  # docs/signing/MAINTAINER_NEXT_STEPS.md. Single-maintainer project: pull
+  # requests and CI are required, approving reviews cannot be (no second
+  # reviewer exists yet). Raise required_approving_review_count when a second
+  # maintainer joins.
+  ruleset_constraints:
+    - allow_bypass_actors: false
+      rules:
+        - type: non_fast_forward
+        - type: deletion
+        - type: pull_request
+          parameters:
+            required_approving_review_count: 0
+            required_review_thread_resolution: true

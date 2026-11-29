@@ -1,0 +1,395 @@
+# Windows code signing through SignPath (SignPath Foundation programme).
+#
+# DISABLED BY DEFAULT. Nothing here runs on pull requests, pushes or tags.
+# A run fails at preflight unless the maintainer has set SIGNPATH_ENABLED=true
+# and the SignPath variables (docs/signing/SIGNPATH_SETUP.md).
+#
+#   test        manual dispatch on a branch of this repository. Uses the
+#               test-signing policy. Output: INTERNAL-TEST-SIGNED-* artefacts
+#               with short retention. Never published.
+#   production  only through "Release (draft)" (workflow_call) on main. Uses
+#               the release-signing policy (manual approval in SignPath).
+#               Output: the verified "windows" artefact consumed by the draft.
+#
+# Two signing requests per run (SignPath cannot deep-sign NSIS containers):
+#   1. app binaries:   PDF Manager.exe + Uninstall PDF Manager.exe
+#   2. distribution:   PDF Manager-<v>-Setup.exe + PDF Manager-<v>-portable.exe
+# Every returned file is proven to be the submitted file plus a signature,
+# and the final set is verified on Windows before it can leave this workflow.
+# Duties are separated: build/package/verify jobs never see the API token;
+# only the two submit jobs run in the protected signpath-* environments.
+# See docs/signing/SIGNING_ARCHITECTURE.md.
+name: Windows code signing (SignPath)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Test signing only. Production signing runs through Release (draft) on main."
+        type: choice
+        options: [test]
+        default: test
+  workflow_call:
+    inputs:
+      mode:
+        description: "test or production"
+        type: string
+        required: true
+    outputs:
+      app-signing-request:
+        description: "SignPath web URL of the app-binaries signing request"
+        value: ${{ jobs.sign-app.outputs.request-url }}
+      distribution-signing-request:
+        description: "SignPath web URL of the distribution signing request"
+        value: ${{ jobs.sign-distribution.outputs.request-url }}
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Signing preflight (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.config.outputs.version }}
+      organization-id: ${{ steps.config.outputs.organization-id }}
+      project-slug: ${{ steps.config.outputs.project-slug }}
+      policy-slug: ${{ steps.config.outputs.policy-slug }}
+      app-artifact-configuration-slug: ${{ steps.config.outputs.app-artifact-configuration-slug }}
+      distribution-artifact-configuration-slug: ${{ steps.config.outputs.distribution-artifact-configuration-slug }}
+      expected-publisher: ${{ steps.config.outputs.expected-publisher }}
+      verify-mode: ${{ inputs.mode == 'production' && 'Production' || 'Test' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Validate trusted origin, mode and SignPath configuration (fails closed)
+        id: config
+        env:
+          SIGNING_MODE: ${{ inputs.mode }}
+          REPOSITORY: ${{ github.repository }}
+          IS_FORK: ${{ github.event.repository.fork }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_TEST_POLICY_SLUG: ${{ vars.SIGNPATH_TEST_POLICY_SLUG }}
+          SIGNPATH_RELEASE_POLICY_SLUG: ${{ vars.SIGNPATH_RELEASE_POLICY_SLUG }}
+          SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG }}
+          SIGNPATH_DISTRIBUTION_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_DISTRIBUTION_ARTIFACT_CONFIGURATION_SLUG }}
+          PDFM_EXPECTED_PUBLISHER: ${{ vars.PDFM_EXPECTED_PUBLISHER }}
+        run: |
+          if [ "$SIGNING_MODE" != "test" ] && [ "$SIGNING_MODE" != "production" ]; then
+            echo "::error::This workflow only signs (mode test or production); got '$SIGNING_MODE'."; exit 1
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          export VERSION
+          node scripts/signing/signing-config.mjs
+
+  build:
+    name: Build unsigned inputs (Windows, no secrets)
+    needs: preflight
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      app-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # No dependency cache: SignPath requires builds not to reuse unverified state.
+      - run: npm ci
+      - run: npm run build
+      - name: Electron binary (checksum-verified download)
+        run: npm run electron:install
+      - name: Unpacked application (fuses applied, unsigned)
+        run: npx electron-builder --win dir --publish never
+      - name: Generate the NSIS uninstaller for signing (throwaway installer discarded)
+        shell: pwsh
+        env:
+          PDFM_SIGN_MODE: signpath-capture
+          PDFM_SIGNPATH_CAPTURE_DIR: ${{ runner.temp }}/uninstaller-capture
+        run: |
+          npx electron-builder --prepackaged "release/win-unpacked" --win nsis --publish never "-c.directories.output=$env:RUNNER_TEMP/capture-output"
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed" }
+          Remove-Item -LiteralPath "$env:RUNNER_TEMP/capture-output" -Recurse -Force
+      - name: Stage signing request 1 (exact file set)
+        shell: pwsh
+        run: |
+          node scripts/signing/artifacts.mjs stage-app "release/win-unpacked" "$env:RUNNER_TEMP/uninstaller-capture" "signpath-input/app"
+          if ($LASTEXITCODE -ne 0) { throw "staging failed" }
+          ./scripts/signing/verify-signatures.ps1 -Path "signpath-input/app" -Mode Unsigned
+      - name: Upload request 1 input (referenced by SignPath through its artifact ID)
+        id: upload-app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-unsigned-app
+          path: signpath-input/app/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep the unsigned unpacked application for packaging (internal)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: internal-win-unpacked
+          path: release/win-unpacked/
+          if-no-files-found: error
+          retention-days: 3
+
+  sign-app:
+    name: SignPath request 1 - app binaries (${{ inputs.mode }})
+    needs: [preflight, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: ${{ inputs.mode == 'production' && 'signpath-production' || 'signpath-test' }}
+    permissions:
+      contents: read
+      actions: read # the SignPath action reads job details and downloads the artifact
+    outputs:
+      request-id: ${{ steps.submit.outputs.signing-request-id }}
+      request-url: ${{ steps.submit.outputs.signing-request-web-url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Require the environment's API token
+        env:
+          TOKEN_PRESENT: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          if [ "$TOKEN_PRESENT" != "true" ]; then
+            echo "::error::Secret SIGNPATH_API_TOKEN is not configured in this environment. See docs/signing/SIGNPATH_SETUP.md."; exit 1
+          fi
+      - name: Submit and wait (rejection, failure or timeout fails the job)
+        id: submit
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ needs.preflight.outputs.organization-id }}
+          project-slug: ${{ needs.preflight.outputs.project-slug }}
+          signing-policy-slug: ${{ needs.preflight.outputs.policy-slug }}
+          artifact-configuration-slug: ${{ needs.preflight.outputs.app-artifact-configuration-slug }}
+          github-artifact-id: ${{ needs.build.outputs.app-artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 5400
+          output-artifact-directory: signed/app
+          parameters: |
+            version: ${{ toJSON(needs.preflight.outputs.version) }}
+            source-commit: ${{ toJSON(github.sha) }}
+            workflow-run: ${{ toJSON(format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id)) }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signpath-unsigned-app
+          path: unsigned/app
+      - name: Prove each returned file is the submitted file plus a signature
+        run: node scripts/signing/pe-signature.mjs compare-dir unsigned/app signed/app "PDF Manager.exe" "Uninstall PDF Manager.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-signed-app
+          path: signed/app/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record signing request
+        env:
+          REQUEST_URL: ${{ steps.submit.outputs.signing-request-web-url }}
+        run: |
+          echo "SignPath request 1 (app binaries): $REQUEST_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  package:
+    name: Package from the signed application (Windows, no secrets)
+    needs: [preflight, sign-app]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      distribution-artifact-id: ${{ steps.upload-distribution.outputs.artifact-id }}
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      VERIFY_MODE: ${{ needs.preflight.outputs.verify-mode }}
+      PDFM_EXPECTED_PUBLISHER: ${{ needs.preflight.outputs.expected-publisher }}
+      PDFM_EXPECTED_SIGNER_THUMBPRINTS: ${{ vars.PDFM_EXPECTED_SIGNER_THUMBPRINTS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Electron binary (checksum-verified download)
+        run: npm run electron:install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: internal-win-unpacked
+          path: release-input/win-unpacked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signpath-signed-app
+          path: signed/app
+      - name: Insert the signed app executable (content-verified)
+        shell: pwsh
+        run: |
+          node scripts/signing/pe-signature.mjs compare "release-input/win-unpacked/PDF Manager.exe" "signed/app/PDF Manager.exe"
+          if ($LASTEXITCODE -ne 0) { throw "signed app executable does not match the unsigned build" }
+          Copy-Item -LiteralPath "signed/app/PDF Manager.exe" -Destination "release-input/win-unpacked/PDF Manager.exe" -Force
+          ./scripts/signing/verify-signatures.ps1 -Path "release-input/win-unpacked/PDF Manager.exe" -Mode $env:VERIFY_MODE
+      - name: Portable + per-user NSIS from the signed application (signed uninstaller embedded)
+        shell: pwsh
+        env:
+          PDFM_SIGN_MODE: signpath-substitute
+          PDFM_SIGNPATH_SIGNED_DIR: signed/app
+        run: |
+          npx electron-builder --prepackaged "release-input/win-unpacked" --win portable nsis --publish never
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed" }
+      - name: Stage signing request 2 (exact file set, still unsigned)
+        shell: pwsh
+        run: |
+          node scripts/signing/artifacts.mjs stage-distribution release $env:VERSION "signpath-input/distribution"
+          if ($LASTEXITCODE -ne 0) { throw "staging failed" }
+          ./scripts/signing/verify-signatures.ps1 -Path "signpath-input/distribution" -Mode Unsigned
+      - name: Upload request 2 input
+        id: upload-distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-unsigned-distribution
+          path: signpath-input/distribution/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign-distribution:
+    name: SignPath request 2 - installer and portable (${{ inputs.mode }})
+    needs: [preflight, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: ${{ inputs.mode == 'production' && 'signpath-production' || 'signpath-test' }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      request-id: ${{ steps.submit.outputs.signing-request-id }}
+      request-url: ${{ steps.submit.outputs.signing-request-web-url }}
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Require the environment's API token
+        env:
+          TOKEN_PRESENT: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          if [ "$TOKEN_PRESENT" != "true" ]; then
+            echo "::error::Secret SIGNPATH_API_TOKEN is not configured in this environment. See docs/signing/SIGNPATH_SETUP.md."; exit 1
+          fi
+      - name: Submit and wait (rejection, failure or timeout fails the job)
+        id: submit
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ needs.preflight.outputs.organization-id }}
+          project-slug: ${{ needs.preflight.outputs.project-slug }}
+          signing-policy-slug: ${{ needs.preflight.outputs.policy-slug }}
+          artifact-configuration-slug: ${{ needs.preflight.outputs.distribution-artifact-configuration-slug }}
+          github-artifact-id: ${{ needs.package.outputs.distribution-artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 5400
+          output-artifact-directory: signed/distribution
+          parameters: |
+            version: ${{ toJSON(needs.preflight.outputs.version) }}
+            source-commit: ${{ toJSON(github.sha) }}
+            workflow-run: ${{ toJSON(format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id)) }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signpath-unsigned-distribution
+          path: unsigned/distribution
+      - name: Prove each returned file is the submitted file plus a signature
+        run: |
+          node scripts/signing/pe-signature.mjs compare-dir unsigned/distribution signed/distribution \
+            "PDF Manager-$VERSION-Setup.exe" "PDF Manager-$VERSION-portable.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-signed-distribution
+          path: signed/distribution/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record signing request
+        env:
+          REQUEST_URL: ${{ steps.submit.outputs.signing-request-web-url }}
+        run: |
+          echo "SignPath request 2 (installer and portable): $REQUEST_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: Verify signed release set (Windows, no secrets)
+    needs: [preflight, sign-app, sign-distribution]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      VERIFY_MODE: ${{ needs.preflight.outputs.verify-mode }}
+      PDFM_EXPECTED_PUBLISHER: ${{ needs.preflight.outputs.expected-publisher }}
+      PDFM_EXPECTED_SIGNER_THUMBPRINTS: ${{ vars.PDFM_EXPECTED_SIGNER_THUMBPRINTS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signpath-signed-distribution
+          path: signed/distribution
+      - name: Independent verification (outer, embedded app, uninstaller, publisher, timestamp, version)
+        shell: pwsh
+        env:
+          APP_REQUEST: ${{ needs.sign-app.outputs.request-url }}
+          DISTRIBUTION_REQUEST: ${{ needs.sign-distribution.outputs.request-url }}
+        run: |
+          New-Item -ItemType Directory -Path signing-evidence | Out-Null
+          ./scripts/signing/verify-release-artifacts.ps1 -Directory signed/distribution -Version $env:VERSION -Mode $env:VERIFY_MODE -ReportPath signing-evidence/verification.json
+          [ordered]@{ Version = $env:VERSION; SourceCommit = $env:GITHUB_SHA; Mode = $env:VERIFY_MODE
+            WorkflowRun = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            AppSigningRequest = $env:APP_REQUEST; DistributionSigningRequest = $env:DISTRIBUTION_REQUEST } |
+            ConvertTo-Json | Set-Content -LiteralPath signing-evidence/traceability.json -Encoding utf8
+      - name: Signing evidence (internal; not a release asset)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-evidence-${{ inputs.mode }}
+          path: signing-evidence/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Test mode - internal artefact only (never published)
+        if: inputs.mode == 'test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: INTERNAL-TEST-SIGNED-windows-x64
+          path: signed/distribution/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Production mode - hand only the verified set to the draft job
+        if: inputs.mode == 'production'
+        shell: pwsh
+        run: |
+          node scripts/signing/artifacts.mjs finalize signed/distribution $env:VERSION final
+          if ($LASTEXITCODE -ne 0) { throw "finalisation failed" }
+      - name: Production mode - verified Windows release artefact
+        if: inputs.mode == 'production'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: final/
+          if-no-files-found: error
+          retention-days: 7

@@ -3,12 +3,13 @@
 // All fixtures are synthetic; no certificate, credential or network is used.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { APP_REQUEST_FILES, distributionRequestFiles, finalizeDistribution, stageApp, stageDistribution } from "./artifacts.mjs";
 import { compareDirectories, compareSignedToUnsigned, inspectPe } from "./pe-signature.mjs";
 import { resolveSigningConfig } from "./signing-config.mjs";
 
@@ -244,4 +245,102 @@ test("pe-signature CLI exits non-zero on mismatch", async () => {
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+});
+
+test("artifact-configuration templates match the staged file contracts", async () => {
+  const config = (name) => readFile(join(root, ".signpath", "artifact-configurations", name), "utf8");
+  for (const [name, files] of [
+    ["app-binaries.xml", APP_REQUEST_FILES],
+    ["distribution-executables.xml", distributionRequestFiles("9.9.9").map((file) => file.replace("9.9.9", "${version}"))],
+  ]) {
+    const xml = await config(name);
+    assert.match(xml, /^<\?xml version="1.0" encoding="utf-8"\?>/);
+    assert.match(xml, /<artifact-configuration xmlns="http:\/\/signpath\.io\/artifact-configuration\/v1">/);
+    assert.match(xml, /<zip-file>/, "upload-artifact produces a ZIP, so the root must be <zip-file>");
+    const paths = [...xml.matchAll(/<pe-file path="([^"]+)"([^>]*)>/g)];
+    assert.deepEqual(paths.map((match) => match[1]).sort(), [...files].sort());
+    for (const [, , attributes] of paths) {
+      assert.match(attributes, /product-name="PDF Manager"/); // metadata restriction (required for OSS)
+      assert.match(attributes, /company-name="D\.Bako"/);
+    }
+    assert.equal((xml.match(/<authenticode-sign /g) ?? []).length, files.length);
+    assert.doesNotMatch(xml, /\.dll|max-matches="unbounded"|\*\*/, "never sign upstream DLLs or wildcards");
+    for (const parameter of ["version", "source-commit", "workflow-run"]) {
+      assert.match(xml, new RegExp(`<parameter name="${parameter}" required="true" />`));
+    }
+  }
+});
+
+test("staging copies exact files and rejects missing or unexpected ones", async () => {
+  const work = await mkdtemp(join(tmpdir(), "pdfm-stage-"));
+  try {
+    const unpacked = join(work, "win-unpacked");
+    const capture = join(work, "capture");
+    await mkdir(unpacked);
+    await mkdir(capture);
+    await writeFile(join(unpacked, "PDF Manager.exe"), syntheticPe());
+    await writeFile(join(unpacked, "ffmpeg.dll"), syntheticPe());
+    await writeFile(join(capture, "Uninstall PDF Manager.exe"), syntheticPe(330));
+    await stageApp(unpacked, capture, join(work, "app"));
+    await assert.rejects(stageApp(unpacked, capture, join(work, "app")), /EEXIST/); // stale output refused
+    await writeFile(join(capture, "extra.exe"), syntheticPe());
+    await assert.rejects(stageApp(unpacked, capture, join(work, "app2")), /Unexpected contents/);
+
+    const release = join(work, "release");
+    await mkdir(release);
+    const [setup, portable] = distributionRequestFiles("1.2.3");
+    await writeFile(join(release, setup), syntheticPe(400));
+    await assert.rejects(stageDistribution(release, "1.2.3", join(work, "dist")), /non-empty regular file/);
+    await writeFile(join(release, portable), syntheticPe(401));
+    await writeFile(join(release, "PDF Manager-1.2.3-Setup.exe.blockmap"), "x");
+    await stageDistribution(release, "1.2.3", join(work, "dist2"));
+    assert.deepEqual((await readdir(join(work, "dist2"))).sort(), [portable, setup].sort());
+    await assert.rejects(stageDistribution(release, "v1.2.3", join(work, "dist3")), /Invalid release version/);
+    await finalizeDistribution(join(work, "dist2"), "1.2.3", join(work, "final"));
+    await assert.rejects(finalizeDistribution(join(work, "dist2"), "1.2.4", join(work, "final2")), /Unexpected contents/);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("signing workflow keeps secrets, triggers and gates locked down", async () => {
+  const workflow = (await readFile(join(root, ".github", "workflows", "windows-code-signing.yml"), "utf8")).replaceAll("\r\n", "\n");
+  const on = workflow.slice(workflow.indexOf("\non:"), workflow.indexOf("\npermissions:"));
+  assert.doesNotMatch(on, /pull_request|push:|schedule|workflow_run|repository_dispatch/, "never triggered by untrusted events");
+  assert.match(on, /options: \[test\]/, "manual dispatch is test-only");
+  assert.match(workflow, /\npermissions:\n {2}contents: read\n/);
+  assert.doesNotMatch(workflow, /continue-on-error|secrets: inherit|pull_request_target/);
+  for (const match of workflow.matchAll(/uses: ([^\s]+)/g)) assert.match(match[1], /@[a-f0-9]{40}$/, `${match[1]} must be pinned to a full SHA`);
+  assert.match(workflow, /signpath\/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3\.2/);
+  const jobs = [...workflow.matchAll(/\n {2}([a-z-]+):\n {4}name: /g)].map((match) => match[1]);
+  assert.deepEqual(jobs, ["preflight", "build", "sign-app", "package", "sign-distribution", "verify"]);
+  const section = (job) => {
+    const start = workflow.indexOf(`\n  ${job}:\n`);
+    const next = jobs[jobs.indexOf(job) + 1];
+    return workflow.slice(start, next ? workflow.indexOf(`\n  ${next}:\n`) : undefined);
+  };
+  for (const job of jobs) {
+    const body = section(job);
+    const usesSecrets = /secrets\./.test(body);
+    assert.equal(usesSecrets, job.startsWith("sign-"), `${job}: only submit jobs may reference secrets`);
+    assert.equal(/\n {4}environment: /.test(body), job.startsWith("sign-"), `${job}: only submit jobs use protected environments`);
+    assert.match(body, /timeout-minutes: \d+/);
+    if (/actions\/checkout@/.test(body)) assert.match(body, /persist-credentials: false/);
+    assert.doesNotMatch(body, /cache: npm/, `${job}: no dependency cache in signing builds`);
+  }
+  for (const job of ["sign-app", "sign-distribution"]) {
+    const body = section(job);
+    assert.match(body, /environment: \$\{\{ inputs\.mode == 'production' && 'signpath-production' \|\| 'signpath-test' \}\}/);
+    assert.match(body, /wait-for-completion: true/);
+    assert.match(body, /pe-signature\.mjs compare-dir/);
+    assert.ok(body.indexOf("pe-signature.mjs compare-dir") < body.indexOf("actions/upload-artifact@"), "verify before re-uploading");
+  }
+  assert.match(section("preflight"), /node scripts\/signing\/signing-config\.mjs/);
+  assert.match(section("build"), /PDFM_SIGN_MODE: signpath-capture/);
+  assert.match(section("package"), /PDFM_SIGN_MODE: signpath-substitute/);
+  const verify = section("verify");
+  assert.match(verify, /verify-release-artifacts\.ps1 -Directory signed\/distribution/);
+  assert.ok(verify.indexOf("verify-release-artifacts.ps1") < verify.indexOf("name: windows\n"), "publishable artefact only after verification");
+  assert.match(verify, /if: inputs\.mode == 'production'\n\s+uses: actions\/upload-artifact@[a-f0-9]{40} # v7\.0\.2\n\s+with:\n\s+name: windows\n/);
+  assert.match(verify, /if: inputs\.mode == 'test'\n\s+uses: actions\/upload-artifact@[a-f0-9]{40} # v7\.0\.2\n\s+with:\n\s+name: INTERNAL-TEST-SIGNED-windows-x64\n/);
 });
