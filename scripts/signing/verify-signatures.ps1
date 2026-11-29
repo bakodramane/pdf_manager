@@ -136,12 +136,12 @@ function Get-SignatureRecord([System.IO.FileInfo]$File, [string]$Tool, [bool]$Ru
   }
 }
 
-# Pure policy evaluation: returns a list of failure messages for one record.
+# Pure policy evaluation: returns the failure messages for one record (call it as @(Test-SignatureRecord ...)).
 function Test-SignatureRecord($Record, [string]$Mode, [string]$Publisher, [string[]]$Thumbprints) {
   $failures = New-Object System.Collections.Generic.List[string]
   $name = $Record.Name
   if ($Record.Status -eq 'HashMismatch') { $failures.Add("${name}: content does not match its signature (HashMismatch)") }
-  if ($Mode -eq 'Report') { return , $failures }
+  if ($Mode -eq 'Report') { return $failures.ToArray() }
 
   if ($Record.Role -eq 'upstream') {
     if ($Mode -in @('Test', 'Production') -and $UpstreamSigned.ContainsKey($name)) {
@@ -149,7 +149,7 @@ function Test-SignatureRecord($Record, [string]$Mode, [string]$Publisher, [strin
         $failures.Add("${name}: expected the preserved upstream signature of $($UpstreamSigned[$name]) (status $($Record.Status))")
       }
     }
-    return , $failures
+    return $failures.ToArray()
   }
 
   switch ($Mode) {
@@ -168,7 +168,9 @@ function Test-SignatureRecord($Record, [string]$Mode, [string]$Publisher, [strin
       } elseif (-not (Test-PublisherMatch $Record.SignerSubject $Publisher)) {
         $failures.Add("${name}: unexpected certificate subject '$($Record.SignerSubject)'")
       }
-      if ($Thumbprints.Count -gt 0 -and $Record.SignerThumbprint -notin $Thumbprints) {
+      # @() guards against $null: PowerShell unrolls empty arrays returned from statements.
+      $allowList = @($Thumbprints | Where-Object { $_ })
+      if ($allowList.Count -gt 0 -and $Record.SignerThumbprint -notin $allowList) {
         $failures.Add("${name}: signer thumbprint $($Record.SignerThumbprint) is not in the allow-list")
       }
       if ($CodeSigningEku -notin $Record.SignerEku) { $failures.Add("${name}: signer certificate lacks the code-signing EKU") }
@@ -180,7 +182,7 @@ function Test-SignatureRecord($Record, [string]$Mode, [string]$Publisher, [strin
       elseif ($Record.SignToolDigest -ne 'sha256') { $failures.Add("${name}: file digest is '$($Record.SignToolDigest)', expected sha256") }
     }
   }
-  return , $failures
+  return $failures.ToArray()
 }
 
 function Invoke-SelfTest {
@@ -220,8 +222,9 @@ function Invoke-SelfTest {
   $errors = 0
   foreach ($case in $cases) {
     $casePublisher = if ($case.ContainsKey('Publisher')) { $case.Publisher } else { $publisher }
-    $thumbprints = if ($case.ContainsKey('Thumbprints')) { [string[]]$case.Thumbprints } else { [string[]]@() }
-    $failures = Test-SignatureRecord $case.Record $case.Mode $casePublisher $thumbprints
+    [string[]]$thumbprints = @()
+    if ($case.ContainsKey('Thumbprints')) { $thumbprints = [string[]]$case.Thumbprints }
+    $failures = @(Test-SignatureRecord $case.Record $case.Mode $casePublisher $thumbprints)
     $failed = $failures.Count -gt 0
     $result = if ($failed -eq $case.Fail) { 'ok' } else { $errors++; 'MISMATCH' }
     '{0,-9} {1} ({2})' -f $result, $case.Name, ($failures -join '; ')
@@ -258,7 +261,7 @@ $tool = if ($runSignTool) { Find-SignTool $SignTool } else { '' }
 $records = @(foreach ($file in $files) { Get-SignatureRecord $file $tool $runSignTool })
 $allFailures = New-Object System.Collections.Generic.List[string]
 foreach ($record in $records) {
-  foreach ($failure in (Test-SignatureRecord $record $Mode $ExpectedPublisher $thumbprintList)) { $allFailures.Add($failure) }
+  foreach ($failure in @(Test-SignatureRecord $record $Mode $ExpectedPublisher $thumbprintList)) { $allFailures.Add($failure) }
 }
 
 $records | Sort-Object Role, Name | Format-Table -AutoSize Role, Name, Status, @{ Label = 'Timestamp'; Expression = { [bool]$_.TimeStamperSubject } },
