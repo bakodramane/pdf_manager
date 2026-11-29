@@ -80,7 +80,7 @@ test("responsive layouts, keyboard navigation, accessibility and network isolati
       await page.setViewportSize({ width, height: 950 });
       await page.evaluate(axe.source);
       const violations = await page.evaluate(async () => {
-        const { violations } = await (window as Window & { axe: typeof axe }).axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] });
+        const { violations } = await (window as Window & { axe?: typeof axe }).axe!.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] });
         return violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }));
       });
       expect(violations).toEqual([]);

@@ -47,7 +47,6 @@ try {
       buffer: Buffer.from(await doc.save()),
     });
     await page.locator('img[src^="data:image"]').last().waitFor();
-    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: join(output, "editor-" + lang + ".png"), animations: "disabled" });
     await context.close();
   }

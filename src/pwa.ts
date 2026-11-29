@@ -134,9 +134,15 @@ export async function prepareOcr(files: string[], onProgress: (done: number, tot
 
 /** Remove everything this site stored for offline use (caches and preferences). */
 export async function resetOfflineData(): Promise<void> {
-  if (navigator.serviceWorker?.controller) await ask({ type: "RESET" }).catch(() => undefined);
-  const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-  await Promise.all(regs.map((r) => r.unregister()));
+  const scope = new URL("./", document.baseURI);
+  const workerUrl = new URL("sw.js", scope).href;
+  const manager = navigator.serviceWorker;
+  const registration = await manager?.getRegistration(scope.href);
+  if (registration?.scope === scope.href && [registration.active, registration.waiting, registration.installing]
+    .some((worker) => worker?.scriptURL === workerUrl)) {
+    if (manager.controller?.scriptURL === workerUrl) await ask({ type: "RESET" }).catch(() => undefined);
+    await registration.unregister();
+  }
   try {
     localStorage.removeItem("pdfm.lang");
   } catch {
