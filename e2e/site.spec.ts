@@ -1,10 +1,18 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 
 const routes = ["site/", "site/fr/"];
 const production = "https://bakodramane.github.io/pdf_manager/";
+const signingLabels = {
+  unsigned: ["Unsigned executable", "Exécutable non signé"],
+  unknown: ["Signing unverified", "Signature non vérifiée"],
+  "signed-verified": ["Authenticode checked", "Signature Authenticode contrôlée"],
+} as const;
+const release = JSON.parse(await readFile(new URL("../website/data/release.json", import.meta.url), "utf8")) as {
+  assets: { url: string; sha256: string; signing?: { status: keyof typeof signingLabels } }[];
+};
 
 test("both static languages, anchors and downloads work without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
@@ -25,8 +33,14 @@ test("both static languages, anchors and downloads work without JavaScript", asy
       await expect(page.locator(anchor!)).toHaveCount(1);
     }
     await expect(page.locator("a.button").first()).toHaveAttribute("href", index ? "../../" : "./../");
-    await expect(page.getByText(index ? "Exécutable non signé" : "Unsigned executable", { exact: true })).toHaveCount(2);
-    await expect(page.locator('#verify a[href*="/releases/download/"]')).toHaveCount(7);
+    for (const [status, labels] of Object.entries(signingLabels)) {
+      const count = release.assets.filter((asset) => asset.signing?.status === status).length;
+      await expect(page.getByText(labels[index], { exact: true })).toHaveCount(count);
+    }
+    const publishedLinks = page.locator('#verify a[href*="/releases/download/"]');
+    const actualLinks = await publishedLinks.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+    expect(actualLinks).toEqual(release.assets.map((asset) => asset.url));
+    expect(await page.locator("#verify .asset-list code").allTextContents()).toEqual(release.assets.map((asset) => asset.sha256));
     const toggle = page.locator("#verify summary");
     await toggle.click();
     await expect(page.locator("#verify code").first()).toBeVisible();
