@@ -9,11 +9,29 @@ export const PROJECT = "https://github.com/" + REPO;
 export const EDITOR = "https://bakodramane.github.io/pdf_manager/";
 const snapshot = fileURLToPath(new URL("../website/data/release.json", import.meta.url));
 const manifestName = "SHA256SUMS.txt";
+const API = "https://api.github.com";
+const DOWNLOADS = "https://github.com";
+const tagFormat = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 const kinds = ["installer", "portable", "web", "shipped", "buildTree", "notices", "checksums"];
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 function ensure(condition, reason) {
   if (!condition) throw new Error(reason);
+}
+
+// The tag is the only external value that reaches a request URL. Accept only a
+// v-prefixed semantic version so it cannot alter the host, path, query or fragment.
+export function releaseTag(tag) {
+  ensure(typeof tag === "string" && tagFormat.test(tag), "An explicit v-prefixed semantic version tag is required");
+  return tag;
+}
+
+// Build a request URL on a fixed GitHub origin and confirm it was not altered.
+function githubUrl(origin, path) {
+  const url = new URL(path, origin);
+  ensure(url.origin === origin && url.pathname === path && url.search === "" && url.hash === "",
+    "Refusing an unexpected GitHub request URL");
+  return url.href;
 }
 
 function validDate(value, length) {
@@ -37,7 +55,7 @@ function contract(version, signed) {
 
 export function validateRelease(data) {
   ensure(data && data.repository === REPO && data.draft === false, "Expected the official non-draft release");
-  ensure(typeof data.version === "string" && data.tag === "v" + data.version
+  ensure(typeof data.version === "string" && releaseTag(data.tag) === "v" + data.version
     && data.url === PROJECT + "/releases/tag/" + data.tag
     && data.prerelease === data.version.includes("-"), "Invalid tag, release URL or channel");
   ensure(validDate(data.publishedAt, 19) && validDate(data.verifiedOn, 10)
@@ -50,13 +68,13 @@ export function validateRelease(data) {
   const assets = kinds.map((kind, i) => {
     const asset = byKind.get(kind);
     const name = names[i];
-    ensure(asset && asset.name === name && asset.url === PROJECT + "/releases/download/" + data.tag + "/" + name,
-      "Missing, duplicate or unexpected asset name or URL");
+    const url = PROJECT + "/releases/download/" + data.tag + "/" + name;
+    ensure(asset && asset.name === name && asset.url === url, "Missing, duplicate or unexpected asset name or URL");
     const { bytes, sha256, signing } = asset;
     ensure(Number.isSafeInteger(bytes) && bytes > 0 && typeof sha256 === "string"
       && /^[a-f0-9]{64}$/.test(sha256) && !unique.has(sha256), "Invalid asset size or invalid or duplicate SHA-256");
     unique.add(sha256);
-    const validated = { kind, name, url: asset.url, bytes, sha256 };
+    const validated = { kind, name, url, bytes, sha256 };
     if (i < 2) {
       ensure((signing?.status === "unknown" && Object.keys(signing).length === 1)
         || (["unsigned", "signed-verified"].includes(signing?.status)
@@ -64,14 +82,16 @@ export function validateRelease(data) {
           && signing.checkedOn <= data.verifiedOn && Object.keys(signing).length === 3
           && name.endsWith("-UNSIGNED.exe") === (signing.status === "unsigned")),
       "Invalid or inconsistent Authenticode evidence");
-      validated.signing = signing;
+      // Rebuild the evidence from validated fields so no unchecked input is persisted.
+      validated.signing = signing.status === "unknown" ? { status: "unknown" }
+        : { status: signing.status, method: "authenticode", checkedOn: signing.checkedOn };
     } else {
       ensure(!("signing" in asset), "Signing is only applicable to Windows executables");
     }
     return validated;
   });
   return {
-    repository: REPO, tag: data.tag, version: data.version, url: data.url, draft: false,
+    repository: REPO, tag: data.tag, version: data.version, url: PROJECT + "/releases/tag/" + data.tag, draft: false,
     prerelease: data.prerelease, publishedAt: data.publishedAt, verifiedOn: data.verifiedOn, assets,
   };
 }
@@ -119,6 +139,8 @@ export function fromGitHub(api, tag, channel, manifest, verifiedOn, evidence = {
 }
 
 async function fetchBytes(url, limit, headers) {
+  const { origin } = new URL(url);
+  ensure(origin === API || origin === DOWNLOADS, "Refusing a request outside GitHub");
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error("GitHub returned HTTP " + response.status);
   let size = 0;
@@ -132,13 +154,14 @@ async function fetchBytes(url, limit, headers) {
 }
 
 export async function fetchRelease(tag, channel, evidence, verifiedOn = new Date().toISOString().slice(0, 10)) {
-  ensure(typeof tag === "string" && tag.startsWith("v"), "An explicit v-prefixed release tag is required");
-  contract(tag.slice(1), false);
+  const safeTag = encodeURIComponent(releaseTag(tag));
   ensure(["beta", "stable"].includes(channel), "Explicitly select beta or stable");
   const token = process.env.GH_TOKEN;
   const headers = { Accept: "application/vnd.github+json", ...(token && { Authorization: "Bearer " + token }) };
-  const api = JSON.parse(await fetchBytes("https://api.github.com/repos/" + REPO + "/releases/tags/" + tag, 1024 * 1024, headers));
-  const manifest = await fetchBytes(PROJECT + "/releases/download/" + tag + "/" + manifestName, 16 * 1024);
+  const apiUrl = githubUrl(API, "/repos/" + REPO + "/releases/tags/" + safeTag);
+  const manifestUrl = githubUrl(DOWNLOADS, "/" + REPO + "/releases/download/" + safeTag + "/" + manifestName);
+  const api = JSON.parse(await fetchBytes(apiUrl, 1024 * 1024, headers));
+  const manifest = await fetchBytes(manifestUrl, 16 * 1024);
   return fromGitHub(api, tag, channel, manifest, verifiedOn, evidence);
 }
 
@@ -158,8 +181,10 @@ async function cli() {
     && args[0] === "--tag" && args[2] === "--channel" && (args.length === 4 || args[4] === "--evidence")) {
     const extra = args[5] ? JSON.parse(await readFile(args[5], "utf8")) : {};
     const fresh = await fetchRelease(args[1], args[3], { ...evidence, ...extra });
+    // Persist only the allowlisted, revalidated snapshot, never raw network data.
+    const reviewed = JSON.stringify(validateRelease(fresh), null, 2) + "\n";
     const temporary = snapshot + "." + process.pid + ".tmp";
-    await writeFile(temporary, JSON.stringify(fresh, null, 2) + "\n", { flag: "wx" });
+    await writeFile(temporary, reviewed, { flag: "wx" });
     try {
       await rename(temporary, snapshot);
     } finally {

@@ -22,7 +22,7 @@ Node 24.16.0 with Poppler, Playwright 1.63.0 Chromium and Firefox, and Electron 
 | `npm run lint` and `npm run typecheck` | Passed. |
 | `npm test` | 215 tests in 18 suites passed. |
 | `node --test scripts/release.test.mjs` | 21 passed. |
-| `npm run test:site` and `npm run test:pages` | Five release metadata tests and two built-output tests passed. |
+| `npm run test:site` and `npm run test:pages` | Seven release metadata tests and two built-output tests passed. |
 | `npm run build:pages` | Editor, notices and shipped SBOM generated. The Pages assembly copies the editor files byte for byte. |
 | `npm run test:e2e` | All 14 browser and Electron tests passed. The OCR test now selects English through the UI. The original test reproduced its locale-dependent failure on the base commit. |
 | `npm run test:e2e:site` | Five Chromium tests passed, including the four review captures and the legacy transition with mixed OCR offline. |
@@ -40,7 +40,7 @@ Per-language transfer estimates from `npm run test:pages` gzip the HTML and CSS 
 | --- | --- |
 | A01–A02 | Playwright checked directory redirects, deep links, navigation anchors, locale switches and release links with JavaScript disabled. Both bases returned real 404s for missing resources. Linked GitHub policies and release pages returned 200. |
 | A03–A06 | Local Chromium and Firefox exercised the editor and site routes. The old worker returned editor HTML until explicit activation. The editor exported before reload, kept its manifest and offline shell, and completed prepared mixed OCR offline. The product site stayed out of editor Cache Storage. The fixture and preview share a loopback-only static server that opens files once per response. Offline reset preserved an independent same-origin cache and registration. |
-| A07–A09 | Exact release API contract, downloaded bytes, both Authenticode statuses and manifest checked. Fixture tests reject unsafe metadata, inconsistent signing and malformed manifests. Offline generation uses the dated snapshot after network failure. |
+| A07–A09 | Exact release API contract, downloaded bytes, both Authenticode statuses and manifest checked. Fixture tests reject unsafe metadata, inconsistent signing and malformed manifests. Offline generation uses the dated snapshot after network failure. Release tags must be semantic versions before they reach a fixed GitHub request URL, and refresh writes only a snapshot rebuilt from validated fields. |
 | A10–A12 | English/French copy, metadata and editor indexing checked. Keyboard navigation, text reflow, axe, network isolation and estimated transfer tests passed. Manual screen-reader and device tests remain open. |
 | A13 | All editor files match their Pages copies. The editor precache, released web ZIP and shipped SBOM contain no product site files or site test dependency. Electron continues to package `dist/`. The 21 release regression tests passed. |
 | A14 | A read-only PR workflow builds and tests the production-like Pages assembly and uploads screenshots. Pages deployment is manual from `main` with the existing Pages environment gate. |

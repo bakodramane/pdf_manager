@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { fetchRelease, fromGitHub, readRelease, validateRelease } from "./site-release.mjs";
+import { fetchRelease, fromGitHub, readRelease, releaseTag, validateRelease } from "./site-release.mjs";
 import { escapeHtml, render } from "./site-template.mjs";
 
 const release = await readRelease();
@@ -79,4 +79,33 @@ test("published API fields are allowlisted and never become public HTML", () => 
   api.assets[0].label = api.body;
   const release = fromGitHub(api, tag, "beta", manifest, date);
   assert.doesNotMatch(render("en", release), /untrustedHtml/);
+});
+
+test("only a semantic version tag reaches a fixed GitHub request URL", async (t) => {
+  const requested = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requested.push(String(url));
+    throw new Error("fixture network outage");
+  });
+  for (const unsafe of ["v1.0.0/../../evil", "v1.0.0?x=1", "v1.0.0#x", "v1.0.0%2F", "1.0.0", "v01.0.0", "v1.0", "", null]) {
+    assert.throws(() => releaseTag(unsafe), /semantic version tag/);
+    await assert.rejects(() => fetchRelease(unsafe, "beta"), /semantic version tag/);
+    const tampered = structuredClone(release);
+    tampered.tag = unsafe;
+    assert.throws(() => validateRelease(tampered));
+  }
+  assert.deepEqual(requested, []);
+  await assert.rejects(() => fetchRelease(tag, "beta"), /fixture network outage/);
+  assert.deepEqual(requested, ["https://api.github.com/repos/bakodramane/pdf_manager/releases/tags/" + tag]);
+});
+
+test("the persisted snapshot is rebuilt from validated fields only", () => {
+  const validated = validateRelease(structuredClone(release));
+  assert.deepEqual(validated, release);
+  const { api, manifest } = fixture();
+  const evidence = { [release.assets[0].sha256]: { status: "unsigned", method: "authenticode", checkedOn: date } };
+  const snapshot = fromGitHub(api, tag, "beta", manifest, date, evidence);
+  assert.notEqual(snapshot.assets[0].signing, evidence[release.assets[0].sha256]);
+  assert.deepEqual(snapshot.assets[0].signing, evidence[release.assets[0].sha256]);
+  assert.deepEqual(Object.keys(snapshot), Object.keys(release));
 });
