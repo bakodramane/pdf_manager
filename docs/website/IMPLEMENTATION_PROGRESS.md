@@ -26,6 +26,7 @@ Node 24.16.0 with Poppler, Playwright 1.63.0 Chromium and Firefox, and Electron 
 | `npm run build:pages` | Editor, notices and shipped SBOM generated. The Pages assembly copies the editor files byte for byte. |
 | `npm run test:e2e` | All 14 browser and Electron tests passed. The OCR test now selects English through the UI. The original test reproduced its locale-dependent failure on the base commit. |
 | `npm run test:e2e:site` | Five Chromium tests passed, including the four review captures and the legacy transition with mixed OCR offline. |
+| Firefox site run with `SITE_BROWSER=firefox` | Four passed, including worker migration and mixed OCR. The screenshot-only test was skipped in Firefox. |
 | `node --use-system-ca scripts/site-release.mjs check` | Live release and checksum manifest match the snapshot. |
 | `npm audit --audit-level=high` | Passed the gate. The existing Electron packaging dependency tree reported six moderate findings. |
 
@@ -42,6 +43,6 @@ Per-language transfer estimates from `npm run test:pages` gzip the HTML and CSS 
 | A07–A09 | Exact release API contract, downloaded bytes, both Authenticode statuses and manifest checked. Fixture tests reject unsafe metadata, inconsistent signing and malformed manifests. Offline generation uses the dated snapshot after network failure. |
 | A10–A12 | English/French copy, metadata and editor indexing checked. Keyboard navigation, text reflow, axe, network isolation and estimated transfer tests passed. Manual screen-reader and device tests remain open. |
 | A13 | All editor files match their Pages copies. The editor precache, released web ZIP and shipped SBOM contain no product site files or site test dependency. Electron continues to package `dist/`. The 21 release regression tests passed. |
-| A14 | A read-only PR workflow builds and tests the production-like Pages assembly and uploads screenshots. Pages deployment is manual from `main`; the existing Pages environment gate remains. |
+| A14 | A read-only PR workflow builds and tests the production-like Pages assembly and uploads screenshots. Pages deployment is manual from `main` with the existing Pages environment gate. |
 | A15 | Review screenshots, both README entry links, maintenance, launch copy and rollback guidance are complete. [Maintainer guide](../distribution/product-website.md) |
 | A16 | Local lint, type checks, unit, release, browser and Electron checks passed. GitHub CI supplies independent Linux and Windows evidence for the PR. |
