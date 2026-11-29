@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { fetchRelease, fromGitHub, readRelease, releaseTag, validateRelease } from "./site-release.mjs";
+import { readSigning, validateSigning } from "./site-signing.mjs";
 import { escapeHtml, render } from "./site-template.mjs";
 
 const release = await readRelease();
+const signing = await readSigning(release);
 const tag = "v0.2.0-beta.2";
 const date = release.verifiedOn;
 const sum = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -69,8 +71,8 @@ test("network failure leaves the dated snapshot usable offline", async (t) => {
   t.mock.method(globalThis, "fetch", async () => { throw new Error("fixture network outage"); });
   await assert.rejects(() => fetchRelease(tag, "beta"), /fixture network outage/);
   assert.deepEqual(await readRelease(), release);
-  assert.ok(render("en", release).includes(release.tag));
-  assert.match(render("fr", release), /<html lang="fr">/);
+  assert.ok(render("en", release, signing).includes(release.tag));
+  assert.match(render("fr", release, signing), /<html lang="fr">/);
 });
 
 test("published API fields are allowlisted and never become public HTML", () => {
@@ -78,7 +80,7 @@ test("published API fields are allowlisted and never become public HTML", () => 
   api.body = "<script>untrustedHtml()</script>";
   api.assets[0].label = api.body;
   const release = fromGitHub(api, tag, "beta", manifest, date);
-  assert.doesNotMatch(render("en", release), /untrustedHtml/);
+  assert.doesNotMatch(render("en", release, signing), /untrustedHtml/);
 });
 
 test("only a semantic version tag reaches a fixed GitHub request URL", async (t) => {
@@ -108,4 +110,33 @@ test("the persisted snapshot is rebuilt from validated fields only", () => {
   assert.notEqual(snapshot.assets[0].signing, evidence[release.assets[0].sha256]);
   assert.deepEqual(snapshot.assets[0].signing, evidence[release.assets[0].sha256]);
   assert.deepEqual(Object.keys(snapshot), Object.keys(release));
+});
+
+test("code-signing status cannot claim signing or sponsorship prematurely", () => {
+  const base = { programme: "SignPath Foundation", status: "preparing", updatedOn: "2026-11-29" };
+  assert.equal(validateSigning(base, release).acknowledge, false);
+  for (const status of ["preparing", "applied", "accepted"]) {
+    for (const lang of ["en", "fr"]) {
+      const page = render(lang, release, validateSigning({ ...base, status }, release));
+      assert.doesNotMatch(page, /Free code signing provided by SignPath\.io/);
+      assert.match(page, /docs\/signing\/CODE_SIGNING_POLICY\.md/);
+      assert.match(page, lang === "fr" ? /VERIFY_WINDOWS_SIGNATURE\.fr\.md/ : /VERIFY_WINDOWS_SIGNATURE\.md/);
+    }
+  }
+  // The current promoted release is unsigned, so "active" must be refused.
+  assert.throws(() => validateSigning({ ...base, status: "active" }, release), /signed-verified/);
+  const signedRelease = structuredClone(release);
+  for (const asset of signedRelease.assets.filter((item) => item.signing)) {
+    asset.signing = { status: "signed-verified", method: "authenticode", checkedOn: release.verifiedOn };
+  }
+  const active = validateSigning({ ...base, status: "active" }, signedRelease);
+  assert.equal(active.acknowledge, true);
+  for (const lang of ["en", "fr"]) {
+    assert.match(render(lang, signedRelease, active), /Free code signing provided by SignPath\.io, certificate by SignPath Foundation\./);
+  }
+  for (const invalid of [{ ...base, status: "approved" }, { ...base, programme: "Other" }, { ...base, updatedOn: "2026-02-30" },
+    { ...base, extra: true }, null, []]) {
+    assert.throws(() => validateSigning(invalid, release));
+  }
+  assert.throws(() => render("en", release), /code-signing status is required/);
 });

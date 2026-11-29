@@ -137,3 +137,6 @@ pre { padding: .65rem; background: var(--surface); border: 1px solid var(--line)
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+.code-signing { margin-top: .9rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--white); font-size: .92rem; }
+.code-signing h3 { font-size: 1.05rem; }
+.code-signing p { margin-top: .35rem; }

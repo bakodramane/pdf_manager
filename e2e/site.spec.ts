@@ -14,6 +14,10 @@ const release = JSON.parse(await readFile(new URL("../website/data/release.json"
   assets: { url: string; sha256: string; signing?: { status: keyof typeof signingLabels } }[];
 };
 
+const codeSigning = JSON.parse(await readFile(new URL("../website/data/code-signing.json", import.meta.url), "utf8")) as {
+  status: "preparing" | "applied" | "accepted" | "active";
+};
+
 test("both static languages, anchors and downloads work without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();
@@ -37,6 +41,12 @@ test("both static languages, anchors and downloads work without JavaScript", asy
       const count = release.assets.filter((asset) => asset.signing?.status === status).length;
       await expect(page.getByText(labels[index], { exact: true })).toHaveCount(count);
     }
+    const signingBlock = page.locator("#code-signing");
+    await expect(signingBlock).toHaveAttribute("data-status", codeSigning.status);
+    await expect(signingBlock.locator('a[href$="docs/signing/CODE_SIGNING_POLICY.md"]')).toHaveCount(1);
+    await expect(signingBlock.locator(`a[href$="docs/signing/VERIFY_WINDOWS_SIGNATURE${index ? ".fr" : ""}.md"]`)).toHaveCount(1);
+    const acknowledged = codeSigning.status === "active";
+    await expect(signingBlock.getByText("Free code signing provided by SignPath.io", { exact: false })).toHaveCount(acknowledged ? 1 : 0);
     const publishedLinks = page.locator('#verify a[href*="/releases/download/"]');
     const actualLinks = await publishedLinks.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
     expect(actualLinks).toEqual(release.assets.map((asset) => asset.url));

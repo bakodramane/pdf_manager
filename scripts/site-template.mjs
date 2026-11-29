@@ -21,7 +21,7 @@ const icon = (content) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="non
 const disclosures = (entries) => entries.map(([question, answer]) =>
   `<details><summary>${html(question)}</summary><p>${html(answer)}</p></details>`).join("\n");
 
-function downloadCentre(c, lang, release, editor) {
+function downloadCentre(c, lang, release, editor, signing) {
   const fmt = new Intl.NumberFormat(lang);
   const mb = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   const formatDay = (value) => new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
@@ -68,6 +68,13 @@ function downloadCentre(c, lang, release, editor) {
       <a class="button button-secondary" href="${html(assets.web.url)}" aria-label="${html(c.download + " · " + web + " · " + size(assets.web))}">${html(c.download + " · " + size(assets.web))} ${arrow}</a>
     </div>
     <p class="downloads-guide"><a href="${repoFile("docs/release/README.md")}">${html(c.guide)}</a></p>
+    <div class="code-signing" id="code-signing" data-status="${html(signing.status)}">
+      <h3>${html(c.codeSigning.title)}</h3>
+      <p>${html(c.codeSigning.status[signing.acknowledge ? "active" : signing.status === "active" ? "accepted" : signing.status])}</p>
+      ${signing.acknowledge ? `<p>${html(c.codeSigning.activeAdvice)}</p>` : ""}
+      <p><a href="${repoFile("docs/signing/CODE_SIGNING_POLICY.md")}">${html(c.codeSigning.policy)}</a>
+        · <a href="${repoFile(lang === "fr" ? "docs/signing/VERIFY_WINDOWS_SIGNATURE.fr.md" : "docs/signing/VERIFY_WINDOWS_SIGNATURE.md")}">${html(c.codeSigning.verify)}</a></p>
+    </div>
     <details class="technical" id="verify">
       <summary>${html(c.technical)}</summary>
       <div class="technical-body">
@@ -88,7 +95,8 @@ Get-AuthenticodeSignature ${html(command)} | Format-List Status,StatusMessage,Si
 </section>`;
 }
 
-export function render(lang, release) {
+export function render(lang, release, signing) {
+  if (!signing || typeof signing.acknowledge !== "boolean") throw new Error("Validated code-signing status is required");
   const c = copy[lang];
   const fr = lang === "fr";
   const prefix = fr ? "../" : "./";
@@ -168,7 +176,7 @@ export function render(lang, release) {
     <details class="limits"><summary>${html(c.limitsTitle)}</summary><ul>${c.limits.map((item) => `<li>${html(item)}</li>`).join("")}</ul></details>
   </section>
 
-  ${downloadCentre(c, lang, release, editor)}
+  ${downloadCentre(c, lang, release, editor, signing)}
 
   <section class="wrap section-inner" id="guide" aria-labelledby="guide-title">
     <div class="section-heading"><h2 id="guide-title">${html(c.howTitle)}</h2><p>${html(c.useCases)}</p></div>
