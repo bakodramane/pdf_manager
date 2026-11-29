@@ -5,7 +5,7 @@ const baseURL = "http://127.0.0.1:4183/pdf_manager/";
 export default defineConfig({
   testDir: "e2e",
   testMatch: /site(-pwa)?\.spec\.ts/,
-  timeout: 45_000,
+  timeout: 90_000,
   workers: 1,
   reporter: "list",
   use: {

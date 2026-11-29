@@ -28,6 +28,9 @@ test("Pages has an identical editor build and a site excluded from editor inputs
   assert.equal(manifest.start_url, "./");
   assert.equal(manifest.scope, "./");
   assert.doesNotMatch((await read("THIRD-PARTY-NOTICES.txt")).toString(), /axe-core/);
+  const sbom = JSON.parse(await readFile(new URL("../build-meta/sbom-shipped.cdx.json", import.meta.url)));
+  assert.ok(sbom.components.length > 0);
+  assert.ok(sbom.components.every((component) => component.name !== "axe-core"));
 });
 
 test("HTML, CSS and loaded media stay within compressed transfer budgets", async (t) => {

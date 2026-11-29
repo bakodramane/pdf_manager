@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
-import { writeSamplePdf } from "./fixtures";
+import { writeSamplePdf, writeScannedPdf } from "./fixtures";
 
 test("an installed old worker waits for user activation, then leaves the site uncached", async ({ browser, baseURL }) => {
   const current = await readFile("pages-dist/sw.js", "utf8");
@@ -101,6 +101,16 @@ test("an installed old worker waits for user activation, then leaves the site un
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole("heading", { name: "PDF Manager" })).toBeVisible();
+    const bilingualScan = await writeScannedPdf(["The wind blows from the coast.", "Le cœur de Montréal reste animé."]);
+    await page.locator('input[type="file"][accept="application/pdf"]').first().setInputFiles(bilingualScan);
+    await page.getByRole("button", { name: "Recognise text" }).first().click();
+    await page.getByLabel("Language of the document").selectOption("eng+fra");
+    await page.getByRole("button", { name: "Recognise text", exact: true }).last().click();
+    await expect(page.getByText("1 page(s) recognised, 0 skipped (already text), 0 failed.")).toBeVisible({ timeout: 45_000 });
+    await page.getByText(/^Page 1 ·/).click();
+    const recognised = await page.getByLabel("Recognised text of page 1").inputValue();
+    expect(recognised).toContain("coast");
+    expect(recognised).toContain("Montréal");
     await context.setOffline(false);
 
     await page.getByRole("button", { name: "Offline use" }).click();
