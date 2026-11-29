@@ -60,16 +60,13 @@ async function replaceOutput(output, build) {
 
 export async function buildSite() {
   if (await inspect(website) !== "directory" || await inspect(join(website, "data")) !== "directory"
-    || await inspect(join(website, "data", "release.json")) !== "file"
-    || await inspect(join(root, "public")) !== "directory"
-    || await inspect(join(root, "public", "icon.png")) !== "file") {
+    || await inspect(join(website, "data", "release.json")) !== "file") {
     throw new Error("Invalid product site source tree");
   }
   const release = await readRelease();
   await replaceOutput(site, async (output) => {
     await mkdir(join(output, "fr"), { recursive: true });
     await copyTree(join(website, "assets"), join(output, "assets"));
-    await copyTree(join(root, "public", "icon.png"), join(output, "assets", "icon.png"));
     for (const [lang, target] of [["en", output], ["fr", join(output, "fr")]]) {
       await writeFile(join(target, "index.html"), render(lang, release), { flag: "wx" });
     }

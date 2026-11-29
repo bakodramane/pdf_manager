@@ -5,8 +5,8 @@ Base and published beta tag commit: `34c89e6b326ead6e7e0f66a86c09ca52636d3a1b`. 
 | Milestone | Scope |
 | --- | --- |
 | M0 | Confirmed source and tag, live editor HTTP 200 and noindex metadata, Pages deployment SHA `1ffc2c901420d50c81803d801eb62f1238aa3d80`, and release workflow failure. |
-| M1 | Bilingual static build, isolated Pages assembly and verified release snapshot. |
-| M2 | Complete copy, responsive design, a real editor screenshot, SEO and accessibility. |
+| M1 | Bilingual static build, isolated Pages assembly and verified release snapshot. Five deterministic metadata checks passed. |
+| M2 | Completed copy, responsive design, actual English and French editor captures, SEO and automated accessibility checks. Chromium and Firefox exercised the production-like assembly. |
 | M3 | Verify service worker isolation and migration. Wire CI and manual Pages assembly. |
 | M4 | Validate the full build, document deployment and rollback, and open a reviewable PR. |
 
