@@ -1,20 +1,26 @@
 # Release preparation. Produces a DRAFT GitHub release only; a maintainer
 # reviews and publishes it by hand. Never pushes tags or publishes.
 #
-# Signing: when "signed" is true the Windows job runs in the protected
-# "release-signing" environment (required reviewers recommended), whose
-# variables/secrets configure build/sign.cjs. Missing or failing signing
-# fails the run (PDFM_REQUIRE_SIGNING=1). Unsigned runs are labelled
-# UNSIGNED everywhere. See docs/release/signing.md.
+# Signing is an explicit manual choice (default: unsigned):
+#   unsigned  labelled UNSIGNED everywhere (authorised beta distribution).
+#   signpath  SignPath Foundation production signing through the reusable
+#             windows-code-signing.yml workflow: main branch only, explicit
+#             SIGNPATH_ENABLED opt-in, manual approval in SignPath, verified
+#             before the draft job can see the files.
+#   signtool  provider-neutral build/sign.cjs path in the protected
+#             "release-signing" environment (PDFM_REQUIRE_SIGNING=1).
+# Any signing or verification failure blocks the draft: there is no fallback
+# to unsigned files. See docs/release/signing.md and docs/signing/.
 name: Release (draft)
 
 on:
   workflow_dispatch:
     inputs:
-      signed:
-        description: "Sign Windows binaries (requires the release-signing environment to be configured)"
-        type: boolean
-        default: false
+      signing:
+        description: "Windows signing: unsigned (labelled beta), signpath (SignPath Foundation, main only) or signtool (release-signing environment)"
+        type: choice
+        options: [unsigned, signpath, signtool]
+        default: unsigned
   push:
     tags: ["v*"]
 
@@ -32,6 +38,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       signed: ${{ steps.v.outputs.signed }}
+      provider: ${{ steps.v.outputs.provider }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,23 +47,35 @@ jobs:
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
-          SIGNED_INPUT: ${{ inputs.signed }}
+          SIGNING_INPUT: ${{ inputs.signing }}
+          GIT_REF: ${{ github.ref }}
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$version" ]; then
             echo "::error::Tag $REF_NAME does not match package.json version $version"; exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
           # Tag pushes never sign implicitly; signing is an explicit manual choice.
-          echo "signed=${SIGNED_INPUT:-false}" >> "$GITHUB_OUTPUT"
+          provider="${SIGNING_INPUT:-unsigned}"
+          case "$provider" in
+            unsigned) signed=false ;;
+            signpath|signtool) signed=true ;;
+            *) echo "::error::Unknown signing choice '$provider'"; exit 1 ;;
+          esac
+          if [ "$provider" = "signpath" ] && [ "$GIT_REF" != "refs/heads/main" ]; then
+            echo "::error::SignPath production signing is only allowed from refs/heads/main (got $GIT_REF)."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          echo "provider=$provider" >> "$GITHUB_OUTPUT"
 
   checks:
     needs: version
     uses: ./.github/workflows/ci.yml
 
   windows:
-    name: Windows x64 (${{ needs.version.outputs.signed == 'true' && 'signed' || 'UNSIGNED' }})
+    name: Windows x64 (${{ needs.version.outputs.signed == 'true' && 'signtool' || 'UNSIGNED' }})
     needs: [version, checks]
+    if: needs.version.outputs.provider != 'signpath'
     runs-on: windows-latest
     environment: ${{ needs.version.outputs.signed == 'true' && 'release-signing' || 'release-unsigned' }}
     timeout-minutes: 60
@@ -67,6 +86,7 @@ jobs:
       PDFM_SIGNTOOL_ARGS: ${{ vars.PDFM_SIGNTOOL_ARGS }}
       PDFM_TIMESTAMP_URL: ${{ vars.PDFM_TIMESTAMP_URL }}
       PDFM_EXPECTED_PUBLISHER: ${{ vars.PDFM_EXPECTED_PUBLISHER }}
+      PDFM_EXPECTED_SIGNER_THUMBPRINTS: ${{ vars.PDFM_EXPECTED_SIGNER_THUMBPRINTS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,11 +111,11 @@ jobs:
         run: npm run electron:install
       - name: Package (portable + per-user NSIS)
         run: npx electron-builder --win portable nsis --publish never
-      - name: Verify signatures (fails closed when signing is required)
+      - name: Verify signatures (fails closed; unsigned builds must really be unsigned)
         shell: pwsh
         run: |
-          if ($env:PDFM_REQUIRE_SIGNING -eq "1") { ./scripts/verify-signatures.ps1 -Path release -RequireSigned }
-          else { ./scripts/verify-signatures.ps1 -Path release }
+          $mode = if ($env:PDFM_REQUIRE_SIGNING -eq "1") { "Production" } else { "Unsigned" }
+          ./scripts/signing/verify-signatures.ps1 -Path release -Mode $mode
       - name: Label unsigned artifacts
         if: needs.version.outputs.signed != 'true'
         shell: pwsh
@@ -113,6 +133,17 @@ jobs:
             release/PDF Manager-${{ needs.version.outputs.version }}-portable${{ needs.version.outputs.signed != 'true' && '-UNSIGNED' || '' }}.exe
             release/PDF Manager-${{ needs.version.outputs.version }}-Setup${{ needs.version.outputs.signed != 'true' && '-UNSIGNED' || '' }}.exe
           if-no-files-found: error
+
+  windows-signpath:
+    name: Windows x64 (SignPath production signing)
+    needs: [version, checks]
+    if: needs.version.outputs.provider == 'signpath'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows-code-signing.yml
+    with:
+      mode: production
 
   web:
     name: Web edition and SBOMs
@@ -144,7 +175,13 @@ jobs:
 
   draft:
     name: Checksums, provenance, draft release
-    needs: [version, windows, web]
+    needs: [version, windows, windows-signpath, web]
+    # Exactly one Windows path must have succeeded and the other must have been
+    # skipped; a failed, cancelled or rejected signing run blocks the draft.
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' && needs.web.result == 'success' && (
+        (needs.version.outputs.provider == 'signpath' && needs.windows-signpath.result == 'success' && needs.windows.result == 'skipped') ||
+        (needs.version.outputs.provider != 'signpath' && needs.windows.result == 'success' && needs.windows-signpath.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -194,4 +231,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
           SIGNED: ${{ needs.version.outputs.signed }}
+          SIGNING_PROVIDER: ${{ needs.version.outputs.provider }}
         run: node scripts/draft-release.mjs

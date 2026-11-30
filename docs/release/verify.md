@@ -41,7 +41,9 @@ final assets. No separate attestation bundle is added to the seven release files
 ## Windows signatures
 
 For a signed candidate, check both `.exe` files with `Get-AuthenticodeSignature`
-or `signtool verify /pa /v` and confirm the intended publisher. For an unsigned
+or `signtool verify /pa /v` and confirm the intended publisher. Step-by-step
+user instructions: [English](../signing/VERIFY_WINDOWS_SIGNATURE.md) ·
+[français](../signing/VERIFY_WINDOWS_SIGNATURE.fr.md). For an unsigned
 preview, both filenames must end in `-UNSIGNED.exe` and its draft title/notes must
 say `UNSIGNED`. Checksums and GitHub provenance do not turn an unsigned executable
 into an Authenticode-signed release.

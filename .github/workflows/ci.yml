@@ -39,8 +39,8 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - name: Release packaging regression tests
-        run: node --test scripts/release.test.mjs
+      - name: Release packaging and code-signing regression tests (synthetic fixtures, no credentials)
+        run: node --test scripts/release.test.mjs scripts/signing/signing.test.mjs
       - run: npm test
       - run: npm run build
       - name: Electron binary and Playwright browser (versions pinned by the lockfile)
@@ -114,9 +114,23 @@ jobs:
         run: npm run electron:install
       - name: Portable + per-user NSIS installer (unsigned)
         run: npx electron-builder --win portable nsis --publish never
-      - name: Signature report (informational)
+      - name: Signature verifier self-test (policy cases, no certificates)
         shell: pwsh
-        run: ./scripts/verify-signatures.ps1 -Path release
+        run: ./scripts/signing/verify-signatures.ps1 -SelfTest
+      - name: Unsigned development build really is unsigned
+        shell: pwsh
+        run: ./scripts/signing/verify-signatures.ps1 -Path release -Mode Unsigned
+      - name: Release artefact structure (inventory, version resources, embedded app and uninstaller)
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $stage = Join-Path $env:RUNNER_TEMP "release-structure"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          foreach ($kind in @("Setup", "portable")) {
+            Copy-Item -LiteralPath "release/PDF Manager-$version-$kind.exe" -Destination $stage
+          }
+          ./scripts/signing/verify-release-artifacts.ps1 -Directory $stage -Version $version -Mode Unsigned -UnsignedSuffix "" -ReportPath "$env:RUNNER_TEMP/release-structure.json"
+          Get-Content -LiteralPath "$env:RUNNER_TEMP/release-structure.json" -Raw
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: UNSIGNED-dev-windows-x64

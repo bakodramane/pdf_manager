@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { assetNames, distributionNames, stageAssets, verifyAssets, writeChecksums } from "./release-assets.mjs";
-import { createDraft } from "./draft-release.mjs";
+import { createDraft, signingNote } from "./draft-release.mjs";
 
 const version = "0.2.0-beta.1";
 const sha = "a".repeat(40);
@@ -186,7 +186,8 @@ test("workflow downloads only isolated release inputs and keeps security gates",
   for (const match of workflow.matchAll(/uses: ([^\r\n]+)/g)) assert.match(match[1], /@[a-f0-9]{40}(?: |$)|^\.\//);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /PDFM_REQUIRE_SIGNING:/);
-  assert.match(workflow, /-RequireSigned/);
+  assert.match(workflow, /verify-signatures\.ps1 -Path release -Mode \$mode/);
+  assert.match(workflow, /"Production" \} else \{ "Unsigned" \}/);
   assert.match(workflow, /release-signing/);
   assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /npx electron-builder --win portable nsis --publish never/);
@@ -205,4 +206,40 @@ test("rejects unsafe version and signing inputs", () => {
     assert.throws(() => assetNames(invalid, "false"), /Invalid release version/);
   }
   assert.throws(() => assetNames(version, ""), /Signing status/);
+});
+
+test("SignPath acknowledgement appears only for SignPath-signed drafts", async (t) => {
+  assert.match(signingNote("true", "signpath"), /Free code signing provided by SignPath\.io, certificate by SignPath Foundation/);
+  for (const [signed, provider] of [["false", undefined], ["true", undefined], ["true", "signtool"]]) {
+    assert.doesNotMatch(signingNote(signed, provider), /SignPath/);
+  }
+  for (const [signed, provider] of [["false", "signpath"], ["true", "unsigned"], ["false", "signtool"], ["true", "other"]]) {
+    assert.throws(() => signingNote(signed, provider), /Inconsistent/);
+  }
+  const options = await prepared(t, "true");
+  await createDraft({ ...options, provider: "signpath" }, (args) => {
+    if (args[0] === "api") return "[[]]";
+    const notes = readFileSync(args[args.indexOf("--notes-file") + 1], "utf8");
+    assert.match(notes, /certificate by SignPath Foundation/);
+    return "draft URL";
+  });
+  const unsignedOptions = await prepared(t, "false");
+  await assert.rejects(createDraft({ ...unsignedOptions, provider: "signpath" }, () => "[[]]"), /Inconsistent/);
+});
+
+test("release workflow gates SignPath signing and fails closed", async () => {
+  const workflow = (await readFile(new URL("../.github/workflows/release.yml", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
+  assert.match(workflow, /options: \[unsigned, signpath, signtool\]\n\s+default: unsigned/);
+  assert.match(workflow, /provider="\$\{SIGNING_INPUT:-unsigned\}"/, "tag pushes stay unsigned");
+  assert.match(workflow, /"\$provider" = "signpath" \] && \[ "\$GIT_REF" != "refs\/heads\/main" \]/);
+  const signpath = workflow.slice(workflow.indexOf("\n  windows-signpath:"), workflow.indexOf("\n  web:"));
+  assert.match(signpath, /if: needs\.version\.outputs\.provider == 'signpath'/);
+  assert.match(signpath, /uses: \.\/\.github\/workflows\/windows-code-signing\.yml/);
+  assert.match(signpath, /mode: production/);
+  assert.doesNotMatch(signpath, /secrets: inherit/);
+  const draft = workflow.slice(workflow.indexOf("\n  draft:"));
+  assert.match(draft, /needs: \[version, windows, windows-signpath, web\]/);
+  assert.match(draft, /needs\.windows-signpath\.result == 'success' && needs\.windows\.result == 'skipped'/);
+  assert.match(draft, /needs\.windows\.result == 'success' && needs\.windows-signpath\.result == 'skipped'/);
+  assert.doesNotMatch(workflow, /continue-on-error/);
 });

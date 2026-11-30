@@ -3,6 +3,7 @@ import { copyFile, lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { EDITOR, readRelease } from "./site-release.mjs";
+import { readSigning } from "./site-signing.mjs";
 import { render } from "./site-template.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -64,11 +65,12 @@ export async function buildSite() {
     throw new Error("Invalid product site source tree");
   }
   const release = await readRelease();
+  const signing = await readSigning(release);
   await replaceOutput(site, async (output) => {
     await mkdir(join(output, "fr"), { recursive: true });
     await copyTree(join(website, "assets"), join(output, "assets"));
     for (const [lang, target] of [["en", output], ["fr", join(output, "fr")]]) {
-      await writeFile(join(target, "index.html"), render(lang, release), { flag: "wx" });
+      await writeFile(join(target, "index.html"), render(lang, release, signing), { flag: "wx" });
     }
     const urls = ["site/", "site/fr/"].map((route) => "<url><loc>" + EDITOR + route + "</loc></url>").join("");
     await writeFile(join(output, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n'

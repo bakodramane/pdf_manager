@@ -3,6 +3,29 @@
 All notable changes. Versions follow [SemVer](https://semver.org/);
 pre-releases are marked `-beta.n`.
 
+## [Unreleased]
+
+### Security
+- Prepared Windows code signing through the SignPath Foundation (not
+  active; releases remain unsigned until the project is accepted and a
+  signed release is verified): disabled-by-default SignPath workflow with
+  trusted-origin preflight, two manually approved signing requests, proof
+  that signed files differ from the submitted files only by their
+  signature, and fail-closed Windows verification (publisher, timestamp,
+  SHA-256, embedded application and uninstaller) before any draft release.
+- `Release (draft)` input `signing` (`unsigned` default, `signpath`,
+  `signtool`) replaces the boolean `signed`; unsigned builds are now
+  checked to carry no signature, and signed builds require
+  `PDFM_EXPECTED_PUBLISHER`.
+- The signing hook never signs electron-builder's upstream `elevate.exe`.
+- CODEOWNERS for release and signing paths.
+
+### Documentation
+- `docs/signing/`: eligibility assessment, application package, code
+  signing policy, architecture, setup, operations runbook, release security
+  checklist and Windows signature verification guides (English and French).
+- Product website: bilingual code-signing status (currently "preparing").
+
 ## [0.2.0-beta.1] — unreleased (prepared, not published)
 
 ### Security

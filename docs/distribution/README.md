@@ -17,6 +17,23 @@ own account and approval.
 | 8 | FossHub | not started | apply on their site |
 | 9 | Microsoft Store | notes in `microsoft-store.md` | Partner Center account and MSIX needed |
 
+## Code signing and mirrors
+
+Windows executables are currently **unsigned** (`-UNSIGNED` names). Once
+SignPath Foundation signing is active ([code signing policy](../signing/CODE_SIGNING_POLICY.md)):
+
+| Channel | Compatibility with signed releases |
+|---|---|
+| GitHub Releases | Canonical signed files and `SHA256SUMS.txt` |
+| SourceForge, FossHub | Mirror the release files **unchanged**; the Authenticode signature and SHA-256 stay valid |
+| WinGet, Scoop | Point manifests at the GitHub release URLs; update `InstallerSha256`/`hash` from `SHA256SUMS.txt` of the signed release |
+| PortableApps.com | A `.paf.exe` wrapper is **repackaging**: it is a different file, unsigned unless the PortableApps.com format is signed separately. The PDF Manager executables inside keep their own signatures. Document this in the listing; do not sign third-party wrappers with the project certificate |
+| AlternativeTo | Listing only; link to the website and GitHub Releases |
+| Microsoft Store | MSIX is a separate format and signing route (Store signing); not covered by SignPath preparation |
+
+Never modify, recompress or re-sign official binaries on a mirror. Nothing
+is submitted to third-party directories automatically.
+
 ## Listing copy
 
 **EN — short:** Free, open-source PDF editor that works entirely on your

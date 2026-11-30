@@ -1,0 +1,19 @@
+# Code owners. With a single maintainer this records ownership and marks
+# security-sensitive paths; enable "Require review from Code Owners" in the
+# main-branch ruleset when a second maintainer can review.
+*                                   @bakodramane
+
+# Release, signing and supply-chain controls (review line by line)
+/.github/                           @bakodramane
+/.signpath/                         @bakodramane
+/build/                             @bakodramane
+/scripts/signing/                   @bakodramane
+/scripts/release-assets.mjs         @bakodramane
+/scripts/draft-release.mjs          @bakodramane
+/scripts/asset-digests.json         @bakodramane
+/electron-builder.yml               @bakodramane
+/package.json                       @bakodramane
+/package-lock.json                  @bakodramane
+/electron/                          @bakodramane
+/docs/signing/                      @bakodramane
+/website/data/                      @bakodramane

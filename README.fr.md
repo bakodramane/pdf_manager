@@ -26,6 +26,10 @@ Les exécutables Windows de la **v0.2.0-beta.1** publiée sont **non signés**.
 Windows SmartScreen ou votre organisation peut en bloquer l’exécution.
 Utilisez l’éditeur web s’il est autorisé. Comparez la somme SHA-256 du
 fichier à celle publiée en suivant le [guide de vérification (en anglais)](docs/release/verify.md).
+Une demande de signature de code gratuite auprès de la SignPath Foundation
+est en préparation ; aucun certificat n’a été délivré. Consultez la
+[politique de signature de code](docs/signing/CODE_SIGNING_POLICY.md#résumé-en-français)
+et le guide [Vérifier la signature d’un fichier Windows](docs/signing/VERIFY_WINDOWS_SIGNATURE.fr.md).
 
 Si une ancienne copie hors ligne renvoie l’éditeur à l’adresse du site,
 ouvrez l’éditeur en ligne et exportez votre travail en cours. À l’invite,

@@ -1,3 +1,12 @@
+# SignPath Foundation code signing preparation
+
+- Scope: `docs/tasks/SIGNPATH_CODE_SIGNING_AGENT_PROMPT.md`; branch
+  `feat/signpath-code-signing`; base `ff086106bcaf10b7077a616a836a5a84c5e849fb`.
+- Status, decisions, validation and checkpoints:
+  [docs/signing/IMPLEMENTATION_REPORT.md](signing/IMPLEMENTATION_REPORT.md)
+  and [docs/signing/SIGNING_TEST_REPORT.md](signing/SIGNING_TEST_REPORT.md).
+- Pull request: <https://github.com/bakodramane/pdf_manager/pull/12>.
+
 # Release asset selection correction
 
 - Scope: restrict release inputs, validate seven final assets, preserve signing

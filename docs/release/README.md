@@ -49,9 +49,10 @@ uploading the explicit list.
 
 1. Follow the [maintainer checklist](checklist.md), including the existing-release
    check. Review the source commit and CI results.
-2. Dispatch `Release (draft)` on the intended commit. Leave `signed` false for an
-   explicitly unsigned preview, or configure [signing](signing.md) before selecting
-   true. Tag-triggered runs never opt into signing implicitly.
+2. Dispatch `Release (draft)` on the intended commit. Leave `signing` at
+   `unsigned` for an explicitly unsigned preview, or configure [signing](signing.md)
+   before selecting `signpath` (SignPath Foundation, `main` only) or `signtool`.
+   Tag-triggered runs never opt into signing implicitly.
 3. Review the seven assets, [checksums and provenance](verify.md), pre-release
    flag and platform acceptance tests before publishing manually.
 
