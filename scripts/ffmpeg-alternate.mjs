@@ -21,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const PIN_PATH = resolve(root, "scripts", "ffmpeg-alternate.json");
 const RELEASES = "https://github.com/electron/electron/releases/download/";
+const RELEASE_ORIGIN = "https://github.com";
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
 const hex64 = /^[a-f0-9]{64}$/;
@@ -77,8 +78,26 @@ export function shasumFor(text, file) {
   return matches[0][1];
 }
 
+/**
+ * The only URLs this script may request: an Electron GitHub release asset for
+ * a validated version. The version comes from node_modules (file data), so the
+ * URL is rebuilt and checked rather than trusted.
+ */
+export function releaseUrl(version, file) {
+  const tag = encodeURIComponent(`v${version}`);
+  ensure(semver.test(version) && (file === "SHASUMS256.txt" || file === archiveName(version)), `Refusing to download ${file}`);
+  const path = `/electron/electron/releases/download/${tag}/${encodeURIComponent(file)}`;
+  const url = new URL(path, RELEASE_ORIGIN);
+  ensure(url.origin === RELEASE_ORIGIN && url.pathname === path && url.search === "" && url.hash === "", "Refusing a non-Electron download URL");
+  return url.href;
+}
+
 async function download(url, limit) {
-  const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(120_000) });
+  const parsed = new URL(url);
+  ensure(parsed.origin === RELEASE_ORIGIN && parsed.pathname.startsWith("/electron/electron/releases/download/")
+    && parsed.search === "" && parsed.hash === "", `Refusing to download from ${url}`);
+  // Redirects to GitHub's release CDN are expected; integrity is enforced by SHASUMS256 and the pin.
+  const response = await fetch(parsed.href, { redirect: "follow", signal: AbortSignal.timeout(120_000) });
   ensure(response.ok, `Download failed (${response.status}): ${url}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   ensure(bytes.length <= limit, `Download exceeds ${limit} bytes: ${url}`);
@@ -87,8 +106,8 @@ async function download(url, limit) {
 
 export async function refresh({ version, chromiumVersion, defaultDll, fetcher = download, today = new Date().toISOString().slice(0, 10) }) {
   const archive = archiveName(version);
-  const archiveUrl = `${RELEASES}v${version}/${archive}`;
-  const shasumsUrl = `${RELEASES}v${version}/SHASUMS256.txt`;
+  const archiveUrl = releaseUrl(version, archive);
+  const shasumsUrl = releaseUrl(version, "SHASUMS256.txt");
   const shasums = (await fetcher(shasumsUrl, 1024 * 1024)).toString("utf8");
   const zip = await fetcher(archiveUrl, 64 * 1024 * 1024);
   const archiveSha256 = sha256(zip);

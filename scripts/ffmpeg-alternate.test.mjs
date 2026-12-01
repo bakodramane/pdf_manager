@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import JSZip from "jszip";
-import { archiveName, checkPin, readPin, refresh, shasumFor, validatePin, verifyDll } from "./ffmpeg-alternate.mjs";
+import { archiveName, checkPin, readPin, refresh, releaseUrl, shasumFor, validatePin, verifyDll } from "./ffmpeg-alternate.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const free = Buffer.from("synthetic non-proprietary ffmpeg");
@@ -73,4 +73,13 @@ test("packaging configuration enables the alternate FFmpeg", async () => {
   const config = await readFile(new URL("../electron-builder.yml", import.meta.url), "utf8");
   assert.match(config, /^downloadAlternateFFmpeg: true$/m);
   assert.doesNotMatch(config, /^electronDownload:/m, "no mirror or checksum override");
+});
+
+test("downloads are limited to Electron's GitHub release assets", () => {
+  assert.equal(releaseUrl("45.5.0", "SHASUMS256.txt"), "https://github.com/electron/electron/releases/download/v45.5.0/SHASUMS256.txt");
+  assert.equal(releaseUrl("45.5.0", "ffmpeg-v45.5.0-win32-x64.zip"), "https://github.com/electron/electron/releases/download/v45.5.0/ffmpeg-v45.5.0-win32-x64.zip");
+  for (const [version, file] of [["45.5.0", "evil.zip"], ["45.5.0", "ffmpeg-v1.0.0-win32-x64.zip"], ["1.0.0/../../x", "SHASUMS256.txt"],
+    ["45.5.0?x=1", "SHASUMS256.txt"], ["45.5.0#a", "SHASUMS256.txt"], ["@evil.example", "SHASUMS256.txt"]]) {
+    assert.throws(() => releaseUrl(version, file));
+  }
 });
