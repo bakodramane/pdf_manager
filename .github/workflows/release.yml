@@ -111,6 +111,8 @@ jobs:
         run: npm run electron:install
       - name: Package (portable + per-user NSIS)
         run: npx electron-builder --win portable nsis --publish never
+      - name: Shipped ffmpeg.dll is Electron's pinned non-proprietary build
+        run: node scripts/ffmpeg-alternate.mjs verify release/win-unpacked/ffmpeg.dll
       - name: Verify signatures (fails closed; unsigned builds must really be unsigned)
         shell: pwsh
         run: |

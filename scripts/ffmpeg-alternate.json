@@ -1,0 +1,18 @@
+{
+  "electronVersion": "45.5.0",
+  "chromiumVersion": "156.0.8078.109",
+  "platform": "win32",
+  "arch": "x64",
+  "archive": "ffmpeg-v45.5.0-win32-x64.zip",
+  "archiveUrl": "https://github.com/electron/electron/releases/download/v45.5.0/ffmpeg-v45.5.0-win32-x64.zip",
+  "archiveSha256": "446b018f7d995228152225874dca04ba080b151eb1c2df2147eb24468150e83e",
+  "shasumsUrl": "https://github.com/electron/electron/releases/download/v45.5.0/SHASUMS256.txt",
+  "dll": "ffmpeg.dll",
+  "dllBytes": 1675776,
+  "dllSha256": "c21924f8b771264e4ad5060a69120186784f430ae0f9ccc07ebe7554bf2c50b8",
+  "replacedDllSha256": "db2b0471b18b5a6c1fd8bc4041f25b1056fa7d86c884d4f14d5a04d3f8d0dbd0",
+  "licence": "LGPL-2.1-or-later",
+  "build": "Electron build/args/ffmpeg.gn: ffmpeg_branding = \"Chromium\", proprietary_codecs = false",
+  "source": "https://github.com/electron/electron/tree/v45.5.0 (DEPS chromium_version 156.0.8078.109); FFmpeg source: https://chromium.googlesource.com/chromium/third_party/ffmpeg",
+  "verifiedOn": "2026-11-30"
+}

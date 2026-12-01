@@ -43,6 +43,14 @@ compression: maximum
 # a second download and the EPERM rename issue on Windows.
 electronDist: node_modules/electron/dist
 
+# Replace Electron's default ffmpeg.dll (Chrome branding, proprietary codecs
+# such as H.264 and AAC) with Electron's official non-proprietary build
+# (ffmpeg-v<electron>-<platform>-<arch>.zip from the same GitHub release,
+# checksum-verified by @electron/get). PDF Manager plays no audio or video.
+# The shipped file is checked against scripts/ffmpeg-alternate.json in CI.
+# Decision: docs/decisions/ADR-001-ffmpeg-codec-compliance.md
+downloadAlternateFFmpeg: true
+
 asar: true             # pack source into an asar archive (packaging, not a security boundary)
 # Nothing is unpacked: the app:// protocol handler reads every asset through
 # the ASAR archive, so all of it is covered by ASAR integrity validation.

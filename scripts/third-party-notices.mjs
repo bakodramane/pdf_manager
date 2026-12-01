@@ -49,6 +49,24 @@ const NOTES = {
     "Desktop runtime only. Chromium and other third-party notices are shipped next to the executable in LICENSES.chromium.html.",
 };
 
+// Desktop only: Electron's non-proprietary FFmpeg build replaces the default
+// ffmpeg.dll (electron-builder `downloadAlternateFFmpeg`); see
+// docs/decisions/ADR-001-ffmpeg-codec-compliance.md.
+const ffmpeg = JSON.parse(readFileSync(join(root, "scripts", "ffmpeg-alternate.json"), "utf8"));
+const FFMPEG_NOTICE = [
+  `FFmpeg (ffmpeg.dll, Windows desktop editions only) — ${ffmpeg.licence}`,
+  "",
+  `The desktop editions ship Electron ${ffmpeg.electronVersion}'s official non-proprietary-codec FFmpeg build`,
+  `(${ffmpeg.archive}, Chromium ${ffmpeg.chromiumVersion}; ${ffmpeg.build}),`,
+  `unmodified: ffmpeg.dll, ${ffmpeg.dllBytes} bytes, SHA-256 ${ffmpeg.dllSha256}.`,
+  `Download: ${ffmpeg.archiveUrl} (listed in ${ffmpeg.shasumsUrl}).`,
+  "FFmpeg is free software, mostly under the GNU Lesser General Public License version 2.1 or later;",
+  "its full licence text is in LICENSES.chromium.html (section \"ffmpeg\") next to the executable.",
+  `Corresponding source: ${ffmpeg.source}.`,
+  "ffmpeg.dll is a separate dynamic library: it can be replaced by a compatible build of the same version.",
+  "FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.",
+].join("\n");
+
 function pkgDir(name, from = nm) {
   // Nested node_modules first, then the top level.
   const nested = join(from, "node_modules", name);
@@ -102,6 +120,7 @@ for (const e of entries) {
   if (NOTES[e.name]) out.push("", NOTES[e.name]);
   out.push("", e.text ?? `Licence: ${e.license} (no licence file in the package).`, "");
 }
+out.push("=".repeat(78), FFMPEG_NOTICE, "");
 const text = `${out.join("\n")}\n`;
 mkdirSync(join(root, "build-meta"), { recursive: true });
 writeFileSync(join(root, "build-meta", "licenses.json"), `${JSON.stringify(entries.map(({ text: _t, dir: _d, ...e }) => e), null, 2)}\n`);
@@ -138,7 +157,24 @@ const sbom = {
     "bom-ref": purl(e.name, e.version),
     licenses: [spdx.test(e.license) ? { license: { id: e.license } } : { expression: e.license }],
     properties: [{ name: "pdf-manager:inclusion", value: e.reason }],
-  })),
+  })).concat([{
+    type: "library",
+    name: "ffmpeg",
+    version: `electron-${ffmpeg.electronVersion}-chromium-${ffmpeg.chromiumVersion}`,
+    supplier: { name: "Electron (OpenJS Foundation) / Chromium" },
+    "bom-ref": `ffmpeg-electron-alternate-${ffmpeg.electronVersion}`,
+    hashes: [{ alg: "SHA-256", content: ffmpeg.dllSha256 }],
+    licenses: [{ license: { id: ffmpeg.licence } }],
+    externalReferences: [
+      { type: "distribution", url: ffmpeg.archiveUrl },
+      { type: "vcs", url: "https://chromium.googlesource.com/chromium/third_party/ffmpeg" },
+    ],
+    properties: [
+      { name: "pdf-manager:inclusion", value: "desktop runtime (Windows), replaces Electron's default ffmpeg.dll" },
+      { name: "pdf-manager:ffmpeg-build", value: ffmpeg.build },
+      { name: "pdf-manager:archive-sha256", value: ffmpeg.archiveSha256 },
+    ],
+  }]),
 };
 writeFileSync(join(root, "build-meta", "sbom-shipped.cdx.json"), `${JSON.stringify(sbom, null, 2)}\n`);
 console.log(`third-party-notices: ${entries.length} packages (${entries.map((e) => e.license).filter((v, i, a) => a.indexOf(v) === i).join(", ")})`);
