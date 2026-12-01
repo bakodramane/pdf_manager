@@ -101,3 +101,24 @@ From job "Windows packages (UNSIGNED development build)" on `bcaa94a`
 - Windows Explorer "Digital Signatures" display and SmartScreen behaviour.
 - Any live SignPath request (test or production), approval, rejection or
   timeout.
+
+## FFmpeg codec compliance
+
+Branch `fix/ffmpeg-codec-compliance`, 1 December 2026
+([ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md)).
+
+| Check | Result |
+|---|---|
+| `ffmpeg-v45.5.0-win32-x64.zip` downloaded from Electron's GitHub release; SHA-256 vs `SHASUMS256.txt` | Match (`446b018f…50e83e`); archive contains only `ffmpeg.dll` |
+| `node scripts/ffmpeg-alternate.mjs refresh 156.0.8078.109 <default ffmpeg.dll>` | Produced `scripts/ffmpeg-alternate.json` |
+| `verify` on the official non-proprietary DLL and on the default DLL | Accepted; default rejected with "DEFAULT FFmpeg (proprietary codecs)" |
+| Local `electron-builder --win dir --x64` with the official Windows Electron 45.5.0 distribution (`-c.electronDist`) | "copying non-proprietary FFMPEG" before `@electron/fuses`; `win-unpacked/ffmpeg.dll` verified against the pin |
+| Structural decoder analysis (AVCodec records) | Default: H.264, AAC present. Alternate: absent. MP3/Vorbis/FLAC/PCM present in both |
+| Import/export analysis | `electron.exe` delay-imports 45 symbols; both builds export all of them |
+| `node --test scripts/release.test.mjs scripts/signing/signing.test.mjs scripts/ffmpeg-alternate.test.mjs` | 45 passed |
+| `npm run lint`, `npm run typecheck`, `npm audit --audit-level=high` | Passed |
+| `npm test` | 215 passed |
+| `npm run test:site`, `npm run build:pages`, `npm run test:pages` | Passed |
+| `xvfb-run -a npx playwright test` (Electron + web) | 14 passed, including offline OCR (Electron), offline web edition, network blocking (development Electron runtime) |
+| actionlint 1.7.12 | Passed |
+| Windows CI: installer and portable embed the pinned DLL; packaged-app launch smoke test | Recorded in pull request #13 |

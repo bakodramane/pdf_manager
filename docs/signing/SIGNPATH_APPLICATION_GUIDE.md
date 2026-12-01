@@ -28,8 +28,9 @@ create accounts for you.
 4. **Protect `main`** as described in
    [MAINTAINER_NEXT_STEPS.md](MAINTAINER_NEXT_STEPS.md#a4-protect-main-and-release-tags),
    and stop pushing directly to `main`.
-5. **Decide on `ffmpeg.dll`** (assessment row L4): either plan the
-   free-codec replacement or ask the Foundation in your application.
+5. **FFmpeg** (assessment row L4): the non-proprietary build is now shipped
+   ([ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md)). Review and
+   send the [FFmpeg enquiry](SIGNPATH_FFMPEG_ENQUIRY.md) with your application.
 6. **Open the application form** from <https://signpath.org/> and fill it
    using [SIGNPATH_APPLICATION.md](SIGNPATH_APPLICATION.md). Replace every
    `<<OWNER: …>>` placeholder. Use your own contact details.

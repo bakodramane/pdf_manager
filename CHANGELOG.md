@@ -20,6 +20,13 @@ pre-releases are marked `-beta.n`.
 - The signing hook never signs electron-builder's upstream `elevate.exe`.
 - CODEOWNERS for release and signing paths.
 
+### Changed
+- Windows editions ship Electron's official non-proprietary FFmpeg build
+  (`downloadAlternateFFmpeg`): no H.264 or AAC decoders. The DLL is pinned
+  by SHA-256 and verified in CI, release and signing builds; documented in
+  third-party notices, the SBOM and
+  [ADR-001](docs/decisions/ADR-001-ffmpeg-codec-compliance.md).
+
 ### Documentation
 - `docs/signing/`: eligibility assessment, application package, code
   signing policy, architecture, setup, operations runbook, release security

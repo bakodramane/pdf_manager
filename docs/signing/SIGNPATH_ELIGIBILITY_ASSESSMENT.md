@@ -26,8 +26,9 @@ Conditions before submission (details in [MAINTAINER_NEXT_STEPS.md](MAINTAINER_N
 4. **Protect `main`** with a ruleset (pull request required, no force push,
    no deletion, required CI checks). Recent commits were pushed directly to
    `main` (for example `ff08610`, `e018685`, `1ffc2c9`).
-5. **Decide on the bundled `ffmpeg.dll`** (proprietary-codec decoders) or ask
-   the Foundation whether it is acceptable; see row L4.
+5. **FFmpeg (row L4):** proprietary-codec `ffmpeg.dll` replaced by Electron's
+   non-proprietary build ([ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md));
+   send the [FFmpeg enquiry](SIGNPATH_FFMPEG_ENQUIRY.md) with the application.
 6. **Disclose the single-maintainer governance** honestly in the application
    and ask whether it is acceptable; see row G2.
 
@@ -68,7 +69,7 @@ agents" (`docs/trusted-build-systems/github.md`).
 | L1 | OSI-approved licence for the project | COMPLIANT | [`LICENSE`](../../LICENSE) (Apache-2.0); GitHub reports `Apache-2.0`; README "Author and licence" | — | — | — |
 | L2 | No commercial dual licensing or proprietary edition (Foundation criterion, owner to confirm) | COMPLIANT | No other licence, paid tier or closed edition in the repository, README or site | — | Confirm in the application | Owner |
 | L3 | Distributed third-party components under open-source licences | COMPLIANT | `npm run build` generates `build-meta/licenses.json`: 208 shipped packages, all MIT, ISC, Apache-2.0, BSD-2/3-Clause, 0BSD, Unlicense, BlueOak-1.0.0, MIT AND Zlib, MIT AND OFL-1.1 (fonts), or `MIT OR GPL-3.0-or-later` (JSZip, used under MIT). `scripts/third-party-notices.mjs` fails the build on an unknown licence. OCR models: Apache-2.0 (tessdata). Electron: MIT; Chromium notices shipped as `LICENSES.chromium.html` | One package (`buffers@0.1.1`) has no licence file; recorded as MIT/X11 with a reviewed override; it is a Node-only dependency not expected in the browser bundle | None required; mention the override if asked | Owner |
-| L4 | No proprietary components | PARTIALLY_COMPLIANT | Electron 45.5.0's `ffmpeg.dll` (unchanged upstream binary) contains H.264, HEVC and AAC decoders (strings inspected in the official `electron-v45.5.0-win32-x64.zip`, SHA-256 `20155c8b…69bd`, matching Electron's `SHASUMS256.txt`). FFmpeg is LGPL code, so this is a **patent-encumbered codec** question, not closed-source code. PDF Manager plays no media | Foundation acceptability unknown | Either (a) ask the Foundation, or (b) replace `ffmpeg.dll` with Electron's free-codec build (`ffmpeg-v45.5.0-win32-x64.zip`, SHA-256 `446b018f…e83e`) via a checksum-verified build step, then retest | Owner + SignPath |
+| L4 | No proprietary components | PARTIALLY_COMPLIANT — remediation implemented; Windows packaging criteria AC4/AC5 pending CI | **Before:** Electron's default `ffmpeg.dll` is built with `ffmpeg_branding = "Chrome"`, `proprietary_codecs = true` (Electron `v45.5.0` `build/args/all.gn`); its registered decoders include H.264 and AAC. (The first version of this row cited codec-name strings, which also occur in the non-proprietary build and are not evidence.) **Now:** `downloadAlternateFFmpeg: true` ships Electron's official non-proprietary build (`build/args/ffmpeg.gn`: Chromium branding, `proprietary_codecs = false`; archive SHA-256 `446b018f…e83e` = Electron `SHASUMS256.txt`; DLL `c21924f8…50b8`; no H.264/AAC/HEVC decoders, MP3/Vorbis/FLAC/PCM present). Pinned and verified in CI, Release and the SignPath build ([ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md)). FFmpeg is LGPL-2.1-or-later; attributed in notices and SBOM | Foundation has not confirmed acceptability; LGPL source-availability approach not legally reviewed | Send the [FFmpeg enquiry](SIGNPATH_FFMPEG_ENQUIRY.md); owner decides whether to host corresponding source | Owner + SignPath |
 | L5 | Licence and notices shipped with binaries | COMPLIANT | `electron-builder.yml` `extraFiles` (LICENSE.txt, THIRD-PARTY-NOTICES.txt); Electron adds `LICENSE.electron.txt` and `LICENSES.chromium.html`; release assets include notices and two CycloneDX SBOMs | — | — | — |
 
 ### Project status
@@ -118,8 +119,9 @@ agents" (`docs/trusted-build-systems/github.md`).
 
 1. Is a single-maintainer project acceptable when the author, reviewer and
    approver are the same person (with CI and PR discipline)?
-2. Is Electron's `ffmpeg.dll` with proprietary-codec decoders acceptable, or
-   must the free-codec build be shipped?
+2. Is Electron's non-proprietary FFmpeg build (LGPL, Chromium branding,
+   includes MP3) acceptable, and must upstream DLLs stay unsigned? See the
+   [FFmpeg enquiry](SIGNPATH_FFMPEG_ENQUIRY.md).
 3. May the renamed Electron runtime (`PDF Manager.exe`, PDF Manager version
    resources, icon, and fuses) be signed as a project binary?
 4. Is the two-request design (inner executables, then outer NSIS executables)
