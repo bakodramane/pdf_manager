@@ -39,8 +39,10 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - name: Release packaging and code-signing regression tests (synthetic fixtures, no credentials)
-        run: node --test scripts/release.test.mjs scripts/signing/signing.test.mjs
+      - name: Release packaging, code-signing and FFmpeg provenance regression tests (synthetic fixtures, no credentials)
+        run: node --test scripts/release.test.mjs scripts/signing/signing.test.mjs scripts/ffmpeg-alternate.test.mjs
+      - name: Alternate FFmpeg pin matches the locked Electron version
+        run: node scripts/ffmpeg-alternate.mjs check-pin
       - run: npm test
       - run: npm run build
       - name: Electron binary and Playwright browser (versions pinned by the lockfile)
@@ -114,6 +116,26 @@ jobs:
         run: npm run electron:install
       - name: Portable + per-user NSIS installer (unsigned)
         run: npx electron-builder --win portable nsis --publish never
+      - name: Shipped ffmpeg.dll is Electron's pinned non-proprietary build
+        run: node scripts/ffmpeg-alternate.mjs verify release/win-unpacked/ffmpeg.dll
+      - name: Packaged app launch smoke test (alternate ffmpeg.dll, fuses, no network)
+        shell: pwsh
+        run: |
+          # ffmpeg.dll is delay-loaded by Electron, so a clean start does not by itself load
+          # it; the step reports whether it was loaded and fails if the app exits early.
+          $exe = Resolve-Path "release/win-unpacked/PDF Manager.exe"
+          $process = Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 20
+            if ($process.HasExited) { throw "Packaged app exited early with code $($process.ExitCode)" }
+            $process.Refresh()
+            "Main window title: '$($process.MainWindowTitle)'"
+            $loaded = @(Get-Process -Id $process.Id).Modules | Where-Object { $_.ModuleName -eq "ffmpeg.dll" } | Select-Object -ExpandProperty FileName
+            if ($loaded) { "ffmpeg.dll loaded from $loaded"; node scripts/ffmpeg-alternate.mjs verify $loaded; if ($LASTEXITCODE -ne 0) { throw "loaded ffmpeg.dll is not the pinned build" } }
+            else { "ffmpeg.dll not loaded during startup (delay-loaded; PDF Manager uses no media)" }
+          } finally {
+            taskkill /PID $process.Id /T /F | Out-Null
+          }
       - name: Signature verifier self-test (policy cases, no certificates)
         shell: pwsh
         run: ./scripts/signing/verify-signatures.ps1 -SelfTest

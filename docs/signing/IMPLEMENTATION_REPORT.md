@@ -104,7 +104,7 @@ boundaries, threat model and failure handling:
 | `-Mode Unsigned` now asserts the absence of signatures in unsigned builds | Ensures `-UNSIGNED` labels are truthful |
 | Signtool route now requires `PDFM_EXPECTED_PUBLISHER` | Accepting any publisher would not be fail-closed |
 | `elevate.exe` never signed; `packElevateHelper` left unchanged | Signing upstream code is not allowed; disabling the helper changes packaging and needs Windows validation first |
-| `ffmpeg.dll` not replaced | Owner/Foundation decision (assessment L4) |
+| `ffmpeg.dll` not replaced (superseded) | Later replaced by Electron's non-proprietary build — [ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md) |
 | No `CODE_OF_CONDUCT.md` added | Governance commitment for the owner to choose |
 
 ## Official references (accessed 29 November 2026)
@@ -138,7 +138,7 @@ blocked).
   Production policies on real signatures) is exercised only by the
   self-test until SignPath is configured.
 - Single maintainer: no independent review or approval.
-- `ffmpeg.dll` codec licensing question; renamed Electron runtime ownership
+- FFmpeg: non-proprietary build now shipped (ADR-001); Foundation confirmation pending; renamed Electron runtime ownership
   question.
 - SmartScreen reputation is not guaranteed by signing.
 

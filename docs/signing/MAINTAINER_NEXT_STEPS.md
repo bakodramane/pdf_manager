@@ -12,7 +12,7 @@ perform. None has been done by the preparation work. Order matters.
 | A3 | Enable GitHub two-factor authentication | — | <https://github.com/settings/security> | 2FA active; recovery codes stored offline | GitHub shows "Two-factor authentication: Enabled" |
 | A4 | Protect `main` and release tags (see [below](#a4-protect-main-and-release-tags)) | A1 | <https://github.com/bakodramane/pdf_manager/settings/rules> | Direct pushes and force pushes to `main` refused; `v*` tags protected | Try a direct push to `main` from a test clone: rejected |
 | A5 | Enable private vulnerability reporting (if not already) | — | <https://github.com/bakodramane/pdf_manager/settings/security_analysis> | "Report a vulnerability" visible on the Security tab | Security tab, logged out |
-| A6 | Decide the `ffmpeg.dll` question (assessment L4) | — | — | Decision recorded (ask Foundation, or plan free-codec build) | Note in the application |
+| A6 | Review [ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md) (non-proprietary FFmpeg shipped); decide whether to host FFmpeg's corresponding source; send the [FFmpeg enquiry](SIGNPATH_FFMPEG_ENQUIRY.md) | FFmpeg PR merged | E-mail/contact from <https://signpath.org/> | Foundation answer recorded | Answer linked in the assessment row L4 |
 | A7 | Read current Foundation terms and compare with the assessment | — | <https://signpath.org/terms> | Any new requirement turned into a PR | Assessment rows updated |
 | A8 | Confirm application answers; fill `<<OWNER: …>>` placeholders | A7 | [SIGNPATH_APPLICATION.md](SIGNPATH_APPLICATION.md) | Final answers ready | Self-review |
 | A9 | Submit the application yourself | A1–A8 | Form linked from <https://signpath.org/> | Confirmation from the Foundation | Confirmation e-mail kept |

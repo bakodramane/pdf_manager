@@ -11,3 +11,9 @@
 | [0007](0007-redaction.md) | Genuine redaction | Deferred |
 | [0008](0008-digital-signatures.md) | Cryptographic PDF signatures | Deferred |
 | [0009](0009-web-offline.md) | Web edition offline model | Accepted |
+
+Later decisions are recorded in [docs/decisions/](../decisions/):
+
+| # | Decision | Status |
+|---|---|---|
+| [ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md) | Ship Electron's non-proprietary FFmpeg build | Accepted |

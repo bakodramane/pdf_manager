@@ -7,6 +7,8 @@
   executables for -Version and the signing -Mode, and:
     * both carry ProductName "PDF Manager" and ProductVersion = -Version;
     * both pass scripts/signing/verify-signatures.ps1 in the same mode;
+    * both embed exactly the pinned non-proprietary ffmpeg.dll
+      (scripts/ffmpeg-alternate.json);
     * (deep inspection, 7-Zip) each contains exactly one app package whose
       "PDF Manager.exe" passes the same mode, the Setup also contains the
       uninstaller, and the Setup and portable embed the identical app
@@ -31,12 +33,16 @@ param(
   [string]$NamePrefix = 'PDF Manager-',
   [string]$ExpectedPublisher = $env:PDFM_EXPECTED_PUBLISHER,
   [string]$SevenZip = '',
-  [string]$ReportPath = ''
+  [string]$ReportPath = '',
+  # Pinned non-proprietary FFmpeg build (docs/decisions/ADR-001-ffmpeg-codec-compliance.md).
+  [string]$FfmpegPin = (Join-Path $PSScriptRoot '..\ffmpeg-alternate.json')
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $verifier = Join-Path $PSScriptRoot 'verify-signatures.ps1'
+$ffmpeg = Get-Content -LiteralPath $FfmpegPin -Raw | ConvertFrom-Json
+if ($ffmpeg.dllSha256 -notmatch '^[a-f0-9]{64}$') { throw "Invalid FFmpeg pin: $FfmpegPin" }
 
 if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$') {
   throw "Invalid version '$Version'."
@@ -117,6 +123,12 @@ if (-not $sevenZip) {
       $appExe = Join-Path $app 'PDF Manager.exe'
       if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) { throw "$($expected[$kind]): embedded 'PDF Manager.exe' is missing." }
       $appHashes[$kind] = (Get-FileHash -Algorithm SHA256 -LiteralPath $appExe).Hash.ToLowerInvariant()
+      # Both editions must embed Electron's pinned non-proprietary ffmpeg.dll (never the default build).
+      $ffmpegDll = Join-Path $app 'ffmpeg.dll'
+      if (-not (Test-Path -LiteralPath $ffmpegDll -PathType Leaf)) { throw "$($expected[$kind]): embedded ffmpeg.dll is missing." }
+      $ffmpegSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $ffmpegDll).Hash.ToLowerInvariant()
+      if ($ffmpegSha -eq $ffmpeg.replacedDllSha256) { throw "$($expected[$kind]): embeds Electron's DEFAULT ffmpeg.dll (proprietary codecs)." }
+      if ($ffmpegSha -ne $ffmpeg.dllSha256) { throw "$($expected[$kind]): ffmpeg.dll SHA-256 $ffmpegSha is not the pinned alternate build $($ffmpeg.dllSha256)." }
       $targets = @($appExe)
       $elevate = @(Get-ChildItem -LiteralPath $app -Recurse -File -Filter 'elevate.exe')
       $uninstallers = @(Get-ChildItem -LiteralPath $outer -Recurse -File | Where-Object { $_.Name -match '(^Uninstall PDF Manager\.exe$|__uninstaller\.exe$)' })
@@ -136,6 +148,7 @@ if (-not $sevenZip) {
         AppSha256       = $appHashes[$kind]
         UninstallerSeen = ($uninstallers.Count -eq 1)
         ElevateHelper   = ($elevate.Count -gt 0)
+        FfmpegSha256    = $ffmpegSha
         Signatures      = (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json)
       }
     }

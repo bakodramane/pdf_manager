@@ -109,6 +109,8 @@ Authenticode signing of four project build outputs per release:
 `PDF Manager.exe` (Electron runtime renamed with PDF Manager resources and
 fuses), `Uninstall PDF Manager.exe` (generated NSIS uninstaller), and the
 outer `PDF-Manager-<version>-Setup.exe` and `PDF-Manager-<version>-portable.exe`.
+FFmpeg is Electron's official non-proprietary build (no H.264/AAC
+decoders; [ADR-001](../decisions/ADR-001-ffmpeg-codec-compliance.md)).
 Upstream binaries (Electron/Chromium DLLs, Microsoft DLL, NSIS plugins,
 electron-builder's `elevate.exe`) will **not** be signed. Because NSIS
 containers cannot be deep-signed, each release uses two signing requests in
