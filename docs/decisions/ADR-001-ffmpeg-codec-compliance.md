@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** — implemented on branch `fix/ffmpeg-codec-compliance`; technical acceptance criteria below; SignPath Foundation confirmation outstanding |
+| Status | **Accepted** — technical acceptance criteria AC1–AC7 verified (Windows CI [run 46542200010](https://github.com/bakodramane/pdf_manager/actions/runs/46542200010)); SignPath Foundation confirmation and LGPL legal review outstanding |
 | Date | 1 December 2026 |
 | Resolves | Eligibility assessment item **L4** ([SIGNPATH_ELIGIBILITY_ASSESSMENT.md](../signing/SIGNPATH_ELIGIBILITY_ASSESSMENT.md#licensing-and-components)) |
 | Scope | Windows desktop editions (NSIS installer and portable). The web edition contains no FFmpeg. |
@@ -94,7 +94,7 @@ The pin itself was produced with `refresh`.
 | Registered decoders (structural analysis of `AVCodec` records, not strings) | Default build: H.264 and AAC decoders present. Alternate build: H.264 and AAC **absent**; HEVC absent in both. MP3, Vorbis, FLAC and PCM decoders present in both. Chromium has shipped MP3 in its non-proprietary build since the MP3 patents expired. |
 | ABI | `electron.exe` delay-imports 45 symbols from `ffmpeg.dll`; both builds export all 45 (53 exports each) |
 | Local packaging (Linux, official Windows Electron 45.5.0 distribution, `electron-builder --win dir`) | Logged "copying non-proprietary FFMPEG" before `@electron/fuses`; `win-unpacked/ffmpeg.dll` matches the pin |
-| Windows CI (installer and portable, launch smoke test) | See the [test evidence](#test-evidence) |
+| Windows CI ([run 46542200010](https://github.com/bakodramane/pdf_manager/actions/runs/46542200010), commit `5e4b607`) | electron-builder logged "copying non-proprietary FFMPEG"; `win-unpacked/ffmpeg.dll` verified; Setup and portable embed the pinned DLL; release artefact verification passed; packaged app launched |
 | Licence text | Electron's `LICENSES.chromium.html` contains an `ffmpeg` section: "LGPL v2.1+ … GPL parts … only with `--enable-gpl`" |
 
 ## Licensing, attribution and source availability
@@ -138,9 +138,9 @@ The pin itself was produced with `refresh`.
 |---|---|---|
 | AC1 | Packaging configured with `downloadAlternateFFmpeg: true`; no mirror or checksum override | Verified (config and test) |
 | AC2 | Archive provenance from Electron's official release, verified against `SHASUMS256.txt`, pinned | Verified (`refresh`, `check-pin`) |
-| AC3 | Unpacked build contains the pinned DLL, injected before fuses and signing | Verified locally; also checked in CI, Release and the signing build |
-| AC4 | **Installer and portable** both embed the pinned DLL | Windows CI (`verify-release-artifacts.ps1`) — see test evidence |
-| AC5 | Packaged app starts with the replaced DLL | Windows CI launch smoke test — see test evidence |
+| AC3 | Unpacked build contains the pinned DLL, injected before fuses and signing | **Verified** locally and in Windows CI; also enforced in Release and the signing build |
+| AC4 | **Installer and portable** both embed the pinned DLL | **Verified** — Windows CI [run 46542200010](https://github.com/bakodramane/pdf_manager/actions/runs/46542200010): `FfmpegSha256` `c21924f8…50b8` in the Setup and the portable app package |
+| AC5 | Packaged app starts with the replaced DLL | **Verified** — same run: running after 20 s with window "PDF Manager — 100% local"; `ffmpeg.dll` not loaded at startup (delay-loaded) |
 | AC6 | Notices and SBOM document FFmpeg | Verified (`build-meta/sbom-shipped.cdx.json`, `THIRD-PARTY-NOTICES.txt`) |
 | AC7 | Existing tests pass, including OCR and offline | Verified locally (215 unit, 45 Node, 14 E2E) and in CI |
 | — | SignPath Foundation accepts the component (external) | **Open** — [enquiry](../signing/SIGNPATH_FFMPEG_ENQUIRY.md) |

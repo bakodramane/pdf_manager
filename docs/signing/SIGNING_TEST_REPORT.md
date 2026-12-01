@@ -121,4 +121,5 @@ Branch `fix/ffmpeg-codec-compliance`, 1 December 2026
 | `npm run test:site`, `npm run build:pages`, `npm run test:pages` | Passed |
 | `xvfb-run -a npx playwright test` (Electron + web) | 14 passed, including offline OCR (Electron), offline web edition, network blocking (development Electron runtime) |
 | actionlint 1.7.12 | Passed |
-| Windows CI: installer and portable embed the pinned DLL; packaged-app launch smoke test | Recorded in pull request #13 |
+| Windows CI [run 46542200010](https://github.com/bakodramane/pdf_manager/actions/runs/46542200010) (commit `5e4b607`): electron-builder injection, `win-unpacked` verification, installer **and** portable embed the pinned DLL (`FfmpegSha256` `c21924f8…50b8` in both), release artefact verification, packaged-app launch smoke test | **Passed** (window "PDF Manager — 100% local"; `ffmpeg.dll` not loaded at startup, delay-loaded) |
+| All PR checks on `5e4b607` (Linux, Windows unit/E2E, Windows packages, website, dependency review, CodeQL) | **Passed** |
