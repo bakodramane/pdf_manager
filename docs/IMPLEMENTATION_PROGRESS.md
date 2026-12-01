@@ -1,6 +1,6 @@
 # SignPath Foundation code signing preparation
 
-- Scope: `docs/tasks/SIGNPATH_CODE_SIGNING_AGENT_PROMPT.md`; branch
+- Scope: `.github/prompts/SIGNPATH_CODE_SIGNING_AGENT_PROMPT.md`; branch
   `feat/signpath-code-signing`; base `ff086106bcaf10b7077a616a836a5a84c5e849fb`.
 - Status, decisions, validation and checkpoints:
   [docs/signing/IMPLEMENTATION_REPORT.md](signing/IMPLEMENTATION_REPORT.md)

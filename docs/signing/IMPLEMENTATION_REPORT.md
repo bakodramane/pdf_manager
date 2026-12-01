@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Task | `docs/tasks/SIGNPATH_CODE_SIGNING_AGENT_PROMPT.md` |
+| Task | `.github/prompts/SIGNPATH_CODE_SIGNING_AGENT_PROMPT.md` |
 | Branch | `feat/signpath-code-signing` |
 | Base | `main` at `ff086106bcaf10b7077a616a836a5a84c5e849fb` |
 | Pull request | <https://github.com/bakodramane/pdf_manager/pull/12> |
