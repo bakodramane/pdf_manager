@@ -12,7 +12,7 @@ small businesses, including on slow or expensive connections.
 ## Get it
 
 - [Open the web editor](https://bakodramane.github.io/pdf_manager/).
-- [Product website (pending deployment)](https://bakodramane.github.io/pdf_manager/site/).
+- [Product website](https://bakodramane.github.io/pdf_manager/site/).
 - [Download the Windows beta or self-hosted web ZIP](https://github.com/bakodramane/pdf_manager/releases/tag/v0.2.0-beta.1). See [all GitHub releases](https://github.com/bakodramane/pdf_manager/releases).
 
 | Edition | For | Notes |
