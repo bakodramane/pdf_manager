@@ -13,7 +13,7 @@ et petites entreprises, y compris avec une connexion lente ou coûteuse.
 ## L’obtenir
 
 - [Ouvrir l’éditeur web](https://bakodramane.github.io/pdf_manager/).
-- [Site de présentation (déploiement à venir)](https://bakodramane.github.io/pdf_manager/site/fr/).
+- [Site de présentation](https://bakodramane.github.io/pdf_manager/site/fr/).
 - [Télécharger la bêta Windows ou l’archive web à auto-héberger](https://github.com/bakodramane/pdf_manager/releases/tag/v0.2.0-beta.1). Voir [toutes les versions sur GitHub](https://github.com/bakodramane/pdf_manager/releases).
 
 | Version | Pour | Remarques |
