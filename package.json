@@ -76,8 +76,10 @@
   },
   "overrides": {
     "exceljs": {
+      "unzipper": "0.12.5",
       "uuid": "11.1.1"
-    }
+    },
+    "tar": "8.0.2"
   },
   "engines": {
     "node": ">=22.13.0"

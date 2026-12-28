@@ -19,6 +19,8 @@ pre-releases are marked `-beta.n`.
   `PDFM_EXPECTED_PUBLISHER`.
 - The signing hook never signs electron-builder's upstream `elevate.exe`.
 - CODEOWNERS for release and signing paths.
+- Patched the high-severity advisories in two build-time or indirect
+  dependencies: `tar` 8.0.2 (packaging) and `unzipper` 0.12.5 (ExcelJS).
 
 ### Changed
 - Windows editions ship Electron's official non-proprietary FFmpeg build
