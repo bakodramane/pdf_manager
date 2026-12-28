@@ -53,11 +53,9 @@ edition with offline support.
 packages actually present in the renderer and worker bundles. Together with
 the files copied by `scripts/copy-assets.mjs` it feeds
 `dist/THIRD-PARTY-NOTICES.txt` and `build-meta/sbom-shipped.cdx.json`
-(CycloneDX 1.5). Current result: **208 packages, all permissive licences**
-(MIT 177, ISC 12, Apache-2.0 7, BSD 3, 0BSD 2, OFL-1.1 fonts, Unlicense,
-BlueOak-1.0.0, Zlib; JSZip is dual-licensed MIT/GPL-3.0 and used under MIT).
-One package without licence metadata (`buffers@0.1.1`, Node-only dependency
-of ExcelJS's unzipper) carries a reviewed override in the script.
+(CycloneDX 1.5). Current result: **109 packages, all permissive licences**
+(MIT 84, ISC 9, Apache-2.0 7, BSD 3, 0BSD 2, OFL-1.1 fonts, BlueOak-1.0.0,
+Zlib; JSZip is dual-licensed MIT/GPL-3.0 and used under MIT).
 
 Why every library is a `devDependency`: electron-builder copies
 `dependencies` into the app archive. Everything the app needs is bundled by

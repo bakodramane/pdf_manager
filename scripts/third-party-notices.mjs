@@ -28,12 +28,7 @@ const RUNTIME = ["electron"];
  * Packages without licence metadata, with the evidence used. Reviewed by a
  * human; a new unknown package fails the build until it is added here.
  */
-const LICENSE_OVERRIDES = {
-  "buffers@0.1.1": {
-    license: "MIT/X11 (no licence file; per the author's published projects)",
-    note: "Node-only dependency of unzipper (ExcelJS reading .xlsx streams); listed because notices cover the full dependency closure, it is not expected in the browser bundle.",
-  },
-};
+const LICENSE_OVERRIDES = {};
 
 /** Extra licence facts the package metadata does not state. */
 const NOTES = {
